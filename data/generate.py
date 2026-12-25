@@ -1,0 +1,242 @@
+"""Generate the synthetic AegisPay dataset.
+
+Labels come from the SCENARIO that created a record, never from a detection rule.
+Each fraud type has a legitimate look-alike, so rules cannot score 100% for free.
+Labels go to ground_truth.csv ONLY; never join them into model features.
+
+Usage: python data/generate.py [--seed 42]
+"""
+import argparse
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+START, END = pd.Timestamp("2025-01-01"), pd.Timestamp("2025-12-31")
+LIMIT = 100_000
+CATS = {"IT Hardware": "Laptop", "Office Supplies": "Stationery kit", "Logistics": "Freight load",
+        "Facilities": "Service visit", "Consulting": "Consulting day", "Raw Material": "Material batch"}
+W1 = "Apex Nova Zenith Orbit Crest Lotus Delta Prime Vertex Indus Coral Summit Falcon Maple Quartz".split()
+W2 = "Tech Supplies Logistics Industries Services Traders Systems Solutions Enterprises Works".split()
+
+
+class Gen:
+    def __init__(self, seed):
+        self.r = np.random.default_rng(seed)
+        self.vendors, self.accounts, self.pos, self.inv = [], [], [], []
+
+    def chance(self, p):
+        return self.r.random() < p
+
+    def days(self, lo, hi):
+        return pd.Timedelta(seconds=int(self.r.uniform(lo, hi) * 86400))
+
+    def when(self):
+        return START + self.days(20, 360)
+
+    def account(self, v, added, verified):
+        a = dict(vendor=v["k"], account_number="".join(map(str, self.r.integers(0, 10, 12))),
+                 ifsc=f"TEST0{self.r.integers(0, 10**6):06d}",  # deliberately not a real bank code
+                 added_at=added, verified_at=verified)
+        self.accounts.append(a)
+        return a
+
+    def vendor(self, registered, kyc=True, base=None):
+        cat = self.r.choice(list(CATS))
+        v = dict(k=len(self.vendors), vendor_name=f"{self.r.choice(W1)} {self.r.choice(W2)} {self.r.integers(10, 99)}",
+                 category=cat, registered_at=registered, kyc_verified=kyc,
+                 base=base or float(np.clip(self.r.lognormal(10.4, .7), 6000, 250000)),
+                 spread=self.r.uniform(.1, .35), growth=self.r.choice([0, 0, 0, .5, 1.2]),
+                 fixed=self.chance(.15), n=int(self.r.integers(100, 900)))
+        self.vendors.append(v)
+        v["account"] = self.account(v, registered, registered + self.days(0, 3) if kyc else None)
+        return v
+
+    def amount(self, v, t):
+        if v["fixed"]:
+            return v["base"]
+        drift = 1 + v["growth"] * (t - START).days / 365   # honest vendors grow; tests adaptivity
+        return v["base"] * drift * self.r.lognormal(0, v["spread"])
+
+    def po(self, v, t, amount):
+        q = int(self.r.integers(1, 60))
+        price = max(1, round(amount / q, 2))
+        p = dict(k=len(self.pos), vendor=v["k"], item=CATS[v["category"]], quantity=q, unit_price=price,
+                 approved_amount=round(q * price, 2), order_date=(t - self.days(5, 35)).normalize())
+        self.pos.append(p)
+        return p
+
+    def invoice(self, v, t, q, price, po=None, scenario="normal", fraud=None, case=None,
+                acct=None, number=None, date=None):
+        if number is None:
+            v["n"] += 1
+            number = f"INV-{v['n']:05d}"
+        date = date if date is not None else (t - self.days(0, 4)).normalize()
+        i = dict(k=len(self.inv), invoice_number=number, vendor=v["k"], po=po["k"] if po else None,
+                 quantity=int(q), unit_price=round(price, 2), amount=round(int(q) * round(price, 2), 2),
+                 invoice_date=date, due_date=date + pd.Timedelta(days=30), received_at=t,
+                 requested_at=t + self.days(.2, 8), acct=acct, scenario=scenario, fraud=fraud, case=case)
+        self.inv.append(i)
+        return i
+
+    def account_at(self, v, t):
+        """Latest legitimate account at time t."""
+        return [a for a in self.accounts if a["vendor"] == v["k"] and not a.get("evil") and a["added_at"] <= t][-1]
+
+    # ---------- legitimate activity, including look-alikes ----------
+    def normal_history(self, v):
+        t = max(START, v["registered_at"]) + self.days(1, 15)
+        gap = self.r.uniform(6, 16)
+        while t < END - pd.Timedelta(days=10):
+            amt, u = self.amount(v, t), self.r.random()
+            if u < .04:
+                self.invoice(v, t, 1, amt, scenario="legit_no_po")
+            elif u < .09:                                    # freight/tax rounding over PO
+                p = self.po(v, t, amt)
+                self.invoice(v, t, p["quantity"], p["unit_price"] * self.r.uniform(1.005, 1.03), p, "legit_small_overage")
+            elif u < .097:                                   # genuine price rise, PO never updated
+                p = self.po(v, t, amt)
+                self.invoice(v, t, p["quantity"], p["unit_price"] * self.r.uniform(1.05, 1.2), p, "legit_price_rise")
+            elif u < .107:                                   # seasonal bulk order
+                p = self.po(v, t, amt * self.r.uniform(3, 7))
+                self.invoice(v, t, p["quantity"], p["unit_price"], p, "legit_bulk_order")
+            elif u < .15:                                    # partial deliveries of one PO
+                p, tt = self.po(v, t, amt * self.r.uniform(1.5, 3)), t
+                parts = int(min(self.r.integers(2, 4), p["quantity"]))
+                for q in np.diff(np.linspace(0, p["quantity"], parts + 1).astype(int)):
+                    self.invoice(v, tt, q, p["unit_price"], p, "legit_partial_delivery")
+                    tt += self.days(.5, 10)
+            else:
+                p = self.po(v, t, amt)
+                self.invoice(v, t, p["quantity"], p["unit_price"], p)
+            t += self.days(gap * .5, gap * 1.5)
+
+    # ---------- fraud ----------
+    def pick(self, n, pool):
+        return [pool[i] for i in self.r.choice(len(pool), n, replace=False)]
+
+    def fraud(self, old, normal):
+        case = 0
+        for o in self.pick(65, [i for i in normal if i["received_at"] < END - pd.Timedelta(days=60)]):  # duplicate
+            case += 1
+            v, num = self.vendors[o["vendor"]], o["invoice_number"]
+            style = self.r.choice(["exact", "typo", "renumbered"], p=[.45, .35, .2])
+            if style == "typo":
+                num = self.r.choice([num.replace("-", ""), num + "A", num.replace("0", "O", 1), num.replace("INV-", "INV-0")])
+            t = o["requested_at"] + self.days(1, 45)
+            self.invoice(v, t, o["quantity"], o["unit_price"], self.pos[o["po"]] if o["po"] is not None else None,
+                         f"dup_{style}", "duplicate", case, number=None if style == "renumbered" else num,
+                         date=o["invoice_date"] if style != "renumbered" else None)
+        for v in self.pick(35, old):                         # bank account takeover
+            case += 1
+            t = self.when()
+            verified = t + self.days(.1, .8) if self.chance(.15) else None   # reviewer was socially engineered
+            a = self.account(v, t, verified)
+            a["evil"] = True
+            for _ in range(self.r.integers(1, 4)):
+                t += self.days(1, 6)
+                p = self.po(v, t, self.amount(v, t))
+                self.invoice(v, t, p["quantity"], p["unit_price"], p, "bank_takeover", "bank_change", case, acct=a)
+        for v in self.pick(18, old):                         # splitting under the approval limit
+            case += 1
+            t, n = self.when(), int(self.r.integers(2, 5))
+            total = LIMIT * self.r.uniform(1.15, .9 * n)
+            p = self.po(v, t, total) if self.chance(.6) else None
+            w = self.r.dirichlet([25] * n)
+            w = np.minimum(w, .97 * LIMIT / total)
+            for x in w:
+                self.invoice(v, t, 1, total * x, p, "split", "invoice_split", case)
+                t += self.days(.05, 3)
+        for v in self.pick(55, old):                         # billed more than ordered
+            case += 1
+            t = self.when()
+            p = self.po(v, t, self.amount(v, t))
+            up = self.r.uniform(1.06, 1.6)
+            by_qty = self.chance(.5)
+            q = int(np.ceil(p["quantity"] * up)) if by_qty else p["quantity"]
+            self.invoice(v, t, q, p["unit_price"] * (1 if by_qty else up), p,
+                         "over_quantity" if by_qty else "over_price", "po_mismatch", case)
+        for v in self.pick(40, old):                         # inflated payment
+            case += 1
+            t = self.when()
+            amt = self.amount(v, t) * self.r.uniform(3, 11)
+            p = self.po(v, t, amt) if self.chance(.5) else None  # insider also forged the PO
+            self.invoice(v, t, p["quantity"] if p else 1, p["unit_price"] if p else amt, p,
+                         "inflated_amount", "abnormal_amount", case)
+        for v in self.pick(10, old):                         # burst of payments
+            case += 1
+            t = self.when()
+            for _ in range(self.r.integers(4, 8)):
+                self.invoice(v, t, 1, self.amount(v, t), None, "burst", "abnormal_frequency", case)
+                t += self.days(.05, .8)
+        for _ in range(12):                                  # fake vendor: the cold-start loophole
+            case += 1
+            t = START + self.days(60, 330)
+            v = self.vendor(t, kyc=self.chance(.4), base=self.r.uniform(30000, 95000))
+            for _ in range(self.r.integers(2, 6)):
+                t += self.days(1, 9)
+                amt = self.amount(v, t)
+                p = self.po(v, t, amt) if self.chance(.35) else None
+                self.invoice(v, t, p["quantity"] if p else 1, p["unit_price"] if p else amt, p,
+                             "ghost_vendor", "ghost_vendor", case)
+
+    def run(self):
+        for _ in range(170):
+            self.vendor(START - self.days(60, 1500))
+        for _ in range(40):                                  # honest newcomers, some with KYC pending
+            self.vendor(START + self.days(30, 330), kyc=self.chance(.8))
+        old = self.vendors[:170]
+        for v in self.pick(30, old):                         # honest bank changes; some never verified
+            t = self.when()
+            self.account(v, t, t + self.days(.2, 4) if self.chance(.8) else None)
+        for v in list(self.vendors):
+            self.normal_history(v)
+        self.fraud(old, list(self.inv))
+
+
+def stamp(df, by, prefix, name):
+    """Give IDs in time order, so an ID never reveals which rows are fraud."""
+    df = df.sort_values([by, "k"], kind="stable").reset_index(drop=True)
+    df[name] = [f"{prefix}{i:05d}" for i in range(1, len(df) + 1)]
+    return df, dict(zip(df["k"], df[name]))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--out", type=Path, default=Path(__file__).parent / "generated")
+    a = ap.parse_args()
+    g = Gen(a.seed)
+    g.run()
+
+    ven, vid = stamp(pd.DataFrame(g.vendors), "registered_at", "V", "vendor_id")
+    acc = pd.DataFrame([{**x, "k": i} for i, x in enumerate(g.accounts)])
+    acc, _ = stamp(acc, "added_at", "A", "account_id")
+    pos, pid = stamp(pd.DataFrame(g.pos), "order_date", "PO", "po_id")
+    for i in g.inv:
+        d = i["acct"] or g.account_at(g.vendors[i["vendor"]], i["requested_at"])
+        i["destination_account"], i["destination_ifsc"] = d["account_number"], d["ifsc"]
+    inv, _ = stamp(pd.DataFrame(g.inv), "received_at", "I", "invoice_id")
+    for d in (acc, pos, inv):
+        d["vendor_id"] = d["vendor"].map(vid)
+    inv["po_id"] = inv["po"].map(pid)
+    pay, _ = stamp(inv.copy(), "requested_at", "P", "payment_id")
+
+    a.out.mkdir(parents=True, exist_ok=True)
+    def save(df, name, cols):
+        df[cols].to_csv(a.out / f"{name}.csv", index=False, date_format=None)
+    save(ven, "vendors", ["vendor_id", "vendor_name", "category", "registered_at", "kyc_verified"])
+    save(acc, "vendor_bank_accounts", ["account_id", "vendor_id", "account_number", "ifsc", "added_at", "verified_at"])
+    save(pos, "purchase_orders", ["po_id", "vendor_id", "item", "quantity", "unit_price", "approved_amount", "order_date"])
+    save(inv, "invoices", ["invoice_id", "invoice_number", "vendor_id", "po_id", "quantity", "unit_price", "amount",
+                           "invoice_date", "due_date", "received_at"])
+    save(pay, "payments", ["payment_id", "invoice_id", "amount", "destination_account", "destination_ifsc", "requested_at"])
+    truth = pay.assign(is_fraud=pay["fraud"].notna().astype(int), fraud_type=pay["fraud"].fillna("none"),
+                       case_id=pay["case"].astype("Int64"))
+    save(truth, "ground_truth", ["payment_id", "is_fraud", "fraud_type", "scenario", "case_id"])
+    print(f"{len(ven)} vendors, {len(pos)} POs, {len(pay)} payments, {truth.is_fraud.mean():.1%} fraud")
+    print(truth.groupby(["is_fraud", "scenario"]).size().to_string())
+
+
+if __name__ == "__main__":
+    main()
