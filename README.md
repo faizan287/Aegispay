@@ -4,18 +4,26 @@ AI-powered adaptive payment firewall for detecting suspicious payments and invoi
 College mini project, CSE (Data Science), Acharya Institute of Technology.
 
 ## Status
-Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history) and PostgreSQL schema. Detection, scoring, API and website are not built yet.
+Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history) PostgreSQL schema, and column mapping for other companies' CSV files. Detection, scoring, API and website are not built yet.
 
 ## Run
-Needs Python 3 with `pandas` and `numpy`, and PostgreSQL 13+.
+Needs Python 3 and PostgreSQL 13+.
 
 ```bash
+pip install -r requirements.txt
 python data/generate.py          # writes data/generated/*.csv
 python data/check.py             # crude difficulty check
 createdb aegispay
 psql -d aegispay -f db/schema.sql
 psql -d aegispay -f db/load.sql
 ```
+
+## Use another company's file
+```bash
+python -m aegispay.mapping data/real/bpi2019_sample.csv
+```
+This suggests which column is which. A person confirms or corrects it before any data is used.
+To teach it more column names, add them to `aegispay/fields.json`. Run the tests with `python -m pytest`.
 
 ## Data
 - `data/generated/`: synthetic, about 21,000 payments, used for training and for measuring accuracy.

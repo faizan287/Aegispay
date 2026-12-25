@@ -1,0 +1,57 @@
+{
+  "invoices": {
+    "vendor_id": {"kind": "id", "required": true, "names": ["vendor id", "vendor number", "vendor code", "vendor", "supplier id", "supplier number", "supplier code", "supplier", "party code", "lifnr"]},
+    "amount": {"kind": "amount", "required": true, "names": ["amount", "invoice amount", "bill amount", "invoice total", "total amount", "invoice value", "gross amount", "total", "wrbtr"]},
+    "invoice_date": {"kind": "date", "required": true, "names": ["invoice date", "bill date", "document date", "voucher date", "bldat"]},
+    "invoice_id": {"kind": "id", "names": ["invoice id", "bill id"]},
+    "invoice_number": {"kind": "id", "names": ["invoice number", "bill number", "invoice reference", "voucher number", "vendor invoice number", "xblnr"]},
+    "vendor_name": {"kind": "text", "names": ["vendor name", "supplier name", "party name", "payee"]},
+    "po_id": {"kind": "id", "names": ["po id", "po number", "purchase order", "purchase order number", "order number", "po reference", "ebeln", "purchasing document"]},
+    "po_amount": {"kind": "amount", "names": ["po amount", "po value", "purchase order amount", "order value", "approved amount"]},
+    "quantity": {"kind": "amount", "names": ["quantity", "billed quantity", "units", "menge"]},
+    "unit_price": {"kind": "amount", "names": ["unit price", "rate", "price per unit", "price"]},
+    "due_date": {"kind": "date", "names": ["due date", "payment due date", "pay by date"]},
+    "received_at": {"kind": "date", "names": ["received at", "received date", "invoice received", "entry date", "posting date", "budat"]},
+    "requested_at": {"kind": "date", "names": ["requested at", "payment requested", "payment date", "payment request date", "clearing date"]},
+    "destination_account": {"kind": "account", "names": ["destination account", "bank account", "bank account number", "account number", "beneficiary account", "payee account", "iban", "bankn"]},
+    "destination_ifsc": {"kind": "account", "names": ["ifsc", "ifsc code", "destination ifsc", "bank code", "swift code"]}
+  },
+  "payments": {
+    "invoice_id": {"kind": "id", "required": true, "names": ["invoice id", "invoice reference", "bill id"]},
+    "amount": {"kind": "amount", "required": true, "names": ["amount", "payment amount", "paid amount", "transfer amount"]},
+    "requested_at": {"kind": "date", "required": true, "names": ["requested at", "payment date", "request date", "payment requested"]},
+    "payment_id": {"kind": "id", "names": ["payment id", "payment number", "transaction id", "payment reference"]},
+    "destination_account": {"kind": "account", "names": ["destination account", "bank account", "account number", "beneficiary account", "payee account", "iban"]},
+    "destination_ifsc": {"kind": "account", "names": ["ifsc", "ifsc code", "destination ifsc", "bank code", "swift code"]}
+  },
+  "purchase_orders": {
+    "po_id": {"kind": "id", "required": true, "names": ["po id", "po number", "purchase order", "purchase order number", "order number", "ebeln", "purchasing document"]},
+    "vendor_id": {"kind": "id", "required": true, "names": ["vendor id", "vendor number", "vendor code", "vendor", "supplier id", "supplier number", "supplier code", "supplier", "lifnr"]},
+    "approved_amount": {"kind": "amount", "required": true, "names": ["approved amount", "po amount", "order amount", "order value", "po value", "total amount", "amount"]},
+    "quantity": {"kind": "amount", "names": ["quantity", "ordered quantity", "units", "menge"]},
+    "unit_price": {"kind": "amount", "names": ["unit price", "rate", "price per unit", "price"]},
+    "item": {"kind": "text", "names": ["item", "description", "product description", "material", "product"]},
+    "order_date": {"kind": "date", "names": ["order date", "po date", "purchase order date"]}
+  },
+  "vendors": {
+    "vendor_id": {"kind": "id", "required": true, "names": ["vendor id", "vendor number", "vendor code", "supplier id", "supplier number", "supplier code", "lifnr"]},
+    "vendor_name": {"kind": "text", "names": ["vendor name", "supplier name", "party name", "name"]},
+    "category": {"kind": "text", "names": ["category", "vendor category", "vendor type"]},
+    "registered_at": {"kind": "date", "names": ["registered at", "registration date", "created on", "onboarding date"]},
+    "kyc_verified": {"kind": "text", "names": ["kyc verified", "verified", "verification status", "kyc status"]}
+  },
+  "vendor_bank_accounts": {
+    "vendor_id": {"kind": "id", "required": true, "names": ["vendor id", "vendor number", "vendor code", "supplier id", "supplier number", "supplier code", "lifnr"]},
+    "account_number": {"kind": "account", "required": true, "names": ["account number", "bank account", "bank account number", "iban", "bankn"]},
+    "added_at": {"kind": "date", "required": true, "names": ["added at", "changed on", "effective from", "created on", "date added"]},
+    "verified_at": {"kind": "date", "names": ["verified at", "verified on", "verification date"]},
+    "ifsc": {"kind": "account", "names": ["ifsc", "ifsc code", "bank code", "swift code"]}
+  },
+  "vendor_contacts": {
+    "vendor_id": {"kind": "id", "required": true, "names": ["vendor id", "vendor number", "vendor code", "supplier id", "supplier number", "supplier code", "lifnr"]},
+    "channel": {"kind": "text", "required": true, "names": ["channel", "contact type"]},
+    "value": {"kind": "text", "required": true, "names": ["value", "contact", "contact detail"]},
+    "added_at": {"kind": "date", "required": true, "names": ["added at", "changed on", "effective from", "created on", "date added"]},
+    "verified_at": {"kind": "date", "names": ["verified at", "verified on", "verification date"]}
+  }
+}
