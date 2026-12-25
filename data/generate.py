@@ -79,8 +79,8 @@ class Gen:
         drift = 1 + v["growth"] * (t - START).days / 365   # honest vendors grow; tests adaptivity
         return v["base"] * drift * self.r.lognormal(0, v["spread"])
 
-    def po(self, v, t, amount):
-        q = int(self.r.integers(1, 60))
+    def po(self, v, t, amount, min_qty=1):
+        q = int(self.r.integers(min_qty, 60))
         price = max(1, round(amount / q, 2))
         p = dict(k=len(self.pos), vendor=v["k"], item=CATS[v["category"]], quantity=q, unit_price=price,
                  approved_amount=round(q * price, 2), order_date=(t - self.days(5, 35)).normalize())
@@ -185,11 +185,16 @@ class Gen:
             case += 1
             t, n = self.when(), int(self.r.integers(2, 5))
             total = LIMIT * self.r.uniform(1.15, .9 * n)
-            p = self.po(v, t, total) if self.chance(.6) else None
-            w = self.r.dirichlet([25] * n)
-            w = np.minimum(w, .97 * LIMIT / total)
-            for x in w:
-                self.invoice(v, t, 1, total * x, p, "split", "invoice_split", case)
+            if self.chance(.6):                              # against a real PO: share out its units at its price
+                p = self.po(v, t, total, min_qty=20)
+                most = int(.98 * LIMIT / p["unit_price"])    # units that still fit under the limit
+                qty = np.minimum(self.r.multinomial(p["quantity"] - n, self.r.dirichlet([25] * n)) + 1, most)
+                parts = [(q, p["unit_price"]) for q in qty]
+            else:
+                p, w = None, np.minimum(self.r.dirichlet([25] * n), .97 * LIMIT / total)
+                parts = [(1, total * x) for x in w]
+            for q, price in parts:
+                self.invoice(v, t, q, price, p, "split", "invoice_split", case)
                 t += self.days(.05, 3)
         for v in self.pick(55 * SCALE, old):                         # billed more than ordered
             case += 1
@@ -211,7 +216,9 @@ class Gen:
             case += 1
             t = self.when()
             for _ in range(self.r.integers(4, 8)):
-                self.invoice(v, t, 1, self.amount(v, t), None, "burst", "abnormal_frequency", case)
+                p = self.po(v, t, self.amount(v, t)) if self.chance(.5) else None
+                self.invoice(v, t, p["quantity"] if p else 1, p["unit_price"] if p else self.amount(v, t), p,
+                             "burst", "abnormal_frequency", case)
                 t += self.days(.05, .8)
         for _ in range(12 * SCALE):                                  # fake vendor: the cold-start loophole
             case += 1

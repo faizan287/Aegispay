@@ -5,3 +5,4 @@ __pycache__/
 node_modules/
 *.xes
 .pytest_cache/
+data/generated/features.csv
