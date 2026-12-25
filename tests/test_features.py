@@ -25,22 +25,41 @@ def facts(tables):
     return build(tables)
 
 
+def as_of(tables, now):
+    """The tables exactly as they looked at one moment."""
+    past = dict(tables)
+    for n, col in (("payments", "requested_at"), ("invoices", "received_at"), ("purchase_orders", "order_date"),
+                   ("vendor_bank_accounts", "added_at"), ("vendor_contacts", "added_at")):
+        past[n] = tables[n][tables[n][col] <= now].copy()
+    for n in ("vendor_bank_accounts", "vendor_contacts"):
+        past[n].loc[past[n].verified_at > now, "verified_at"] = pd.NaT       # not verified YET
+    return past
+
+
 @pytest.mark.parametrize("day", ["2025-04-01", "2025-07-15", "2025-11-01"])
 def test_no_payment_sees_its_future(tables, facts, day):
-    """Rebuild the world as it was on a given day. Facts of earlier payments must not change at all."""
-    now = pd.Timestamp(day)
-    past = dict(tables)
-    past["payments"] = tables["payments"][tables["payments"].requested_at <= now]
-    inv = tables["invoices"]
-    past["invoices"] = inv[(inv.received_at <= now)]
-    past["purchase_orders"] = tables["purchase_orders"][tables["purchase_orders"].order_date <= now]
-    for n in ("vendor_bank_accounts", "vendor_contacts"):
-        x = tables[n][tables[n].added_at <= now].copy()
-        x.loc[x.verified_at > now, "verified_at"] = pd.NaT       # not verified YET
-        past[n] = x
-    then = build(past)
+    """Go back to a given day. Facts of earlier payments must not change at all."""
+    then = build(as_of(tables, pd.Timestamp(day)))
     assert len(then) > 300
     pd.testing.assert_frame_equal(then, facts.loc[then.index])
+
+
+def test_no_payment_sees_its_future_at_the_risky_moments():
+    """Go back to the exact second of single payments, mostly ones requested just before something
+    about the vendor changed or was verified. That is where a leak would hide."""
+    t = load(DATA / "generated")
+    p = t["payments"].merge(t["invoices"][["invoice_id", "vendor_id"]], on="invoice_id")
+    risky = []
+    for n in ("vendor_bank_accounts", "vendor_contacts"):
+        x = p.merge(t[n][["vendor_id", "added_at", "verified_at"]], on="vendor_id")
+        pending = (x.added_at <= x.requested_at) & (x.verified_at > x.requested_at)
+        soon = (x.added_at > x.requested_at) & (x.added_at < x.requested_at + pd.Timedelta(days=3))
+        risky += [x[pending].drop_duplicates("payment_id").head(25), x[soon].drop_duplicates("payment_id").head(25)]
+        assert pending.sum() >= 10 and soon.sum() >= 10
+    for r in pd.concat(risky + [p.sample(25, random_state=0)]).drop_duplicates("payment_id").itertuples():
+        mine = {n: x[x.vendor_id == r.vendor_id] for n, x in t.items() if "vendor_id" in x}
+        mine["payments"] = t["payments"][t["payments"].invoice_id.isin(mine["invoices"].invoice_id)]
+        pd.testing.assert_frame_equal(build(as_of(mine, r.requested_at)).loc[[r.payment_id]], build(mine).loc[[r.payment_id]])
 
 
 def test_one_vendor_alone_gives_the_same_facts(tables, facts):
@@ -112,3 +131,24 @@ def test_missing_data_is_blank_not_safe():
     assert len(x) == len(good) and list(x) == list(MEANING)
     unknown = ["dup_exact", "bank_unverified", "bank_changed", "trusted_channels", "po_over_pct", "vendor_age_days"]
     assert x[unknown].isna().all().all() and x.amount.notna().all() and x.amount_vs_recent.notna().any()
+
+
+def test_a_payment_is_not_part_of_its_own_history():
+    t = world(amount=100.0)
+    t["invoices"].loc[:4, "amount"] = [10.0, 20.0, 30.0, 40.0, 50.0]
+    assert build(t).loc["x", "amount_vs_recent"] == pytest.approx(100 / 30)
+
+
+def test_account_registered_after_the_request_is_unknown():
+    t = world(destination_account="NEW")
+    t["vendor_bank_accounts"] = pd.DataFrame({"vendor_id": "V", "account_number": ["OLD", "NEW"],
+        "added_at": pd.to_datetime(["2023-01-01", "2025-03-11"]), "verified_at": pd.to_datetime(["2023-01-02", "2025-03-11"])})
+    assert build(t).loc["x", "bank_unknown"] == 1
+
+
+def test_contact_verified_after_the_request_is_not_trusted():
+    t = world()
+    t["vendor_bank_accounts"] = pd.DataFrame({"vendor_id": ["V"], "account_number": ["OLD"], "added_at": pd.to_datetime(["2023-01-01"])})
+    t["vendor_contacts"] = pd.DataFrame({"vendor_id": ["V"], "channel": ["PHONE"], "value": ["p"],
+        "added_at": pd.to_datetime(["2023-01-01"]), "verified_at": pd.to_datetime(["2025-03-20"])})
+    assert build(t).loc["x", "trusted_channels"] == 0
