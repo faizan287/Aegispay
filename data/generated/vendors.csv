@@ -1,0 +1,667 @@
+vendor_id,vendor_name,category,registered_at,kyc_verified
+V00001,Apex Enterprises 70,IT Hardware,2020-11-27 06:28:57,True
+V00002,Indus Systems 93,Raw Material,2020-12-05 06:14:01,True
+V00003,Coral Services 22,IT Hardware,2020-12-07 21:24:09,True
+V00004,Apex Supplies 38,Office Supplies,2020-12-07 23:00:42,True
+V00005,Lotus Services 76,Facilities,2020-12-11 05:31:27,True
+V00006,Maple Solutions 72,Raw Material,2020-12-16 22:23:33,True
+V00007,Vertex Systems 67,IT Hardware,2020-12-19 23:05:00,True
+V00008,Delta Traders 44,Logistics,2020-12-20 09:17:56,True
+V00009,Orbit Enterprises 47,Consulting,2020-12-21 10:44:45,True
+V00010,Delta Traders 79,Facilities,2020-12-21 18:15:39,True
+V00011,Orbit Logistics 52,Office Supplies,2020-12-29 01:17:21,True
+V00012,Lotus Works 68,Raw Material,2021-01-01 00:24:00,True
+V00013,Delta Solutions 78,Raw Material,2021-01-02 14:27:37,True
+V00014,Falcon Enterprises 36,Logistics,2021-01-04 17:10:53,True
+V00015,Maple Supplies 76,Consulting,2021-01-05 11:55:47,True
+V00016,Apex Solutions 44,Office Supplies,2021-01-08 22:11:46,True
+V00017,Delta Supplies 13,IT Hardware,2021-01-19 16:23:24,True
+V00018,Indus Tech 28,Raw Material,2021-01-21 11:04:05,True
+V00019,Quartz Services 78,IT Hardware,2021-01-21 20:41:16,True
+V00020,Summit Traders 93,Facilities,2021-01-26 07:07:26,True
+V00021,Coral Traders 54,Logistics,2021-01-27 05:23:54,True
+V00022,Zenith Tech 82,IT Hardware,2021-01-29 18:46:52,True
+V00023,Nova Services 84,IT Hardware,2021-01-30 18:15:00,True
+V00024,Delta Solutions 10,IT Hardware,2021-02-04 06:03:42,True
+V00025,Maple Works 14,Facilities,2021-02-06 07:32:46,True
+V00026,Coral Logistics 91,Logistics,2021-02-06 09:26:22,True
+V00027,Falcon Traders 45,Raw Material,2021-02-12 01:55:06,True
+V00028,Coral Supplies 35,IT Hardware,2021-02-15 20:28:37,True
+V00029,Indus Works 14,IT Hardware,2021-02-16 21:27:19,True
+V00030,Lotus Works 45,Facilities,2021-02-17 14:01:15,True
+V00031,Lotus Supplies 13,Consulting,2021-02-18 07:36:14,True
+V00032,Prime Traders 79,Raw Material,2021-02-21 20:30:36,True
+V00033,Crest Services 51,Facilities,2021-02-22 12:15:23,True
+V00034,Delta Traders 79,IT Hardware,2021-02-27 08:55:11,True
+V00035,Summit Supplies 75,Logistics,2021-03-01 13:28:16,True
+V00036,Zenith Tech 76,IT Hardware,2021-03-03 23:11:25,True
+V00037,Quartz Supplies 41,Office Supplies,2021-03-04 09:03:35,True
+V00038,Indus Solutions 37,Raw Material,2021-03-11 13:09:41,True
+V00039,Vertex Systems 72,Logistics,2021-03-14 01:48:28,True
+V00040,Vertex Supplies 23,IT Hardware,2021-03-16 19:15:38,True
+V00041,Orbit Logistics 88,Consulting,2021-03-20 02:57:04,True
+V00042,Indus Enterprises 32,Office Supplies,2021-03-21 22:48:31,True
+V00043,Maple Solutions 29,IT Hardware,2021-03-26 19:59:51,True
+V00044,Prime Solutions 62,Facilities,2021-04-01 16:34:17,True
+V00045,Summit Solutions 70,Logistics,2021-04-02 14:32:48,True
+V00046,Nova Works 73,Consulting,2021-04-05 07:43:53,True
+V00047,Vertex Solutions 95,Raw Material,2021-04-07 04:56:56,True
+V00048,Falcon Tech 82,Raw Material,2021-04-07 18:01:57,True
+V00049,Prime Services 43,Logistics,2021-04-14 13:08:31,True
+V00050,Coral Enterprises 62,IT Hardware,2021-04-15 00:26:26,True
+V00051,Falcon Logistics 52,Office Supplies,2021-04-18 08:08:49,True
+V00052,Falcon Solutions 66,Logistics,2021-04-18 08:27:08,True
+V00053,Delta Solutions 15,Office Supplies,2021-04-20 22:48:20,True
+V00054,Nova Tech 58,Consulting,2021-04-26 00:06:23,True
+V00055,Vertex Traders 88,Consulting,2021-05-02 03:13:40,True
+V00056,Prime Traders 13,Facilities,2021-05-03 16:42:18,True
+V00057,Delta Industries 47,Consulting,2021-05-04 15:55:54,True
+V00058,Quartz Logistics 48,Logistics,2021-05-08 07:44:39,True
+V00059,Nova Logistics 47,Logistics,2021-05-09 23:35:15,True
+V00060,Maple Supplies 97,Consulting,2021-05-19 12:52:30,True
+V00061,Lotus Tech 24,Facilities,2021-05-22 03:29:18,True
+V00062,Indus Services 77,Logistics,2021-05-26 08:01:50,True
+V00063,Prime Solutions 30,Office Supplies,2021-05-29 03:54:21,True
+V00064,Maple Industries 65,IT Hardware,2021-05-30 08:10:42,True
+V00065,Indus Logistics 46,Consulting,2021-06-01 10:56:31,True
+V00066,Indus Works 51,Facilities,2021-06-02 06:31:35,True
+V00067,Orbit Solutions 75,Office Supplies,2021-06-03 01:59:56,True
+V00068,Prime Works 69,Office Supplies,2021-06-03 13:30:34,True
+V00069,Summit Services 15,Raw Material,2021-06-03 14:40:46,True
+V00070,Crest Industries 59,Logistics,2021-06-04 18:40:31,True
+V00071,Apex Solutions 42,Logistics,2021-06-06 16:24:56,True
+V00072,Summit Logistics 79,Facilities,2021-06-07 15:43:46,True
+V00073,Delta Tech 30,IT Hardware,2021-06-08 01:29:00,True
+V00074,Falcon Tech 17,Consulting,2021-06-08 22:20:53,True
+V00075,Zenith Traders 87,Consulting,2021-06-21 03:50:30,True
+V00076,Crest Supplies 17,Consulting,2021-06-21 17:49:59,True
+V00077,Orbit Solutions 73,Raw Material,2021-06-27 14:20:01,True
+V00078,Quartz Enterprises 23,IT Hardware,2021-07-02 20:00:10,True
+V00079,Nova Supplies 35,Facilities,2021-07-03 09:58:38,True
+V00080,Vertex Tech 16,Consulting,2021-07-06 23:54:26,True
+V00081,Maple Traders 36,Facilities,2021-07-08 11:48:18,True
+V00082,Quartz Logistics 24,Consulting,2021-07-09 18:53:27,True
+V00083,Quartz Services 90,Facilities,2021-07-13 00:12:43,True
+V00084,Quartz Tech 76,Facilities,2021-07-15 10:00:54,True
+V00085,Zenith Tech 14,Facilities,2021-07-16 19:22:01,True
+V00086,Apex Systems 69,Logistics,2021-07-19 20:46:56,True
+V00087,Zenith Works 16,Facilities,2021-07-22 11:02:42,True
+V00088,Orbit Traders 37,Logistics,2021-07-22 22:41:34,True
+V00089,Maple Supplies 76,IT Hardware,2021-07-24 04:44:46,True
+V00090,Crest Systems 24,IT Hardware,2021-07-29 05:04:01,True
+V00091,Summit Traders 17,IT Hardware,2021-07-29 18:04:53,True
+V00092,Vertex Works 48,Office Supplies,2021-08-02 20:11:56,True
+V00093,Apex Tech 43,Office Supplies,2021-08-05 11:31:43,True
+V00094,Summit Systems 35,IT Hardware,2021-08-08 11:18:53,True
+V00095,Lotus Tech 41,Office Supplies,2021-08-09 13:29:32,True
+V00096,Prime Services 37,Raw Material,2021-08-10 06:23:45,True
+V00097,Summit Industries 51,Consulting,2021-08-11 15:16:49,True
+V00098,Coral Tech 46,Raw Material,2021-08-16 17:21:51,True
+V00099,Maple Supplies 38,Facilities,2021-08-18 07:16:32,True
+V00100,Delta Enterprises 80,Office Supplies,2021-08-20 22:34:23,True
+V00101,Quartz Systems 36,Facilities,2021-08-27 07:09:50,True
+V00102,Lotus Systems 53,Raw Material,2021-08-31 23:50:20,True
+V00103,Quartz Traders 52,Consulting,2021-09-04 09:43:46,True
+V00104,Nova Systems 96,Logistics,2021-09-12 15:55:16,True
+V00105,Prime Services 46,Logistics,2021-09-12 17:15:12,True
+V00106,Lotus Tech 57,Facilities,2021-09-13 04:18:37,True
+V00107,Zenith Traders 88,Consulting,2021-09-13 10:38:57,True
+V00108,Falcon Solutions 98,IT Hardware,2021-09-17 01:44:53,True
+V00109,Vertex Services 29,IT Hardware,2021-09-17 14:56:24,True
+V00110,Quartz Works 62,IT Hardware,2021-09-18 03:42:57,True
+V00111,Falcon Supplies 41,Consulting,2021-09-18 20:15:32,True
+V00112,Vertex Industries 64,IT Hardware,2021-09-22 18:19:08,True
+V00113,Coral Systems 96,IT Hardware,2021-09-27 02:35:06,True
+V00114,Crest Supplies 91,Logistics,2021-09-30 14:11:16,True
+V00115,Quartz Supplies 34,Consulting,2021-09-30 21:13:48,True
+V00116,Summit Traders 38,Consulting,2021-10-04 11:26:23,True
+V00117,Zenith Enterprises 63,Consulting,2021-10-09 05:01:02,True
+V00118,Coral Enterprises 79,Office Supplies,2021-10-09 11:50:28,True
+V00119,Summit Traders 43,Facilities,2021-10-11 20:39:37,True
+V00120,Quartz Works 49,Logistics,2021-10-11 22:54:58,True
+V00121,Delta Services 86,Facilities,2021-10-14 12:04:45,True
+V00122,Coral Enterprises 55,Facilities,2021-10-14 22:39:50,True
+V00123,Zenith Tech 90,Raw Material,2021-10-15 21:16:45,True
+V00124,Quartz Traders 41,Raw Material,2021-10-21 03:35:39,True
+V00125,Nova Tech 67,Consulting,2021-10-22 00:41:25,True
+V00126,Orbit Systems 77,Facilities,2021-10-24 17:43:36,True
+V00127,Summit Supplies 52,Office Supplies,2021-10-27 21:06:03,True
+V00128,Vertex Logistics 98,Raw Material,2021-10-31 03:23:33,True
+V00129,Summit Traders 64,Facilities,2021-11-03 04:53:11,True
+V00130,Lotus Solutions 78,IT Hardware,2021-11-03 11:55:10,True
+V00131,Vertex Supplies 11,Raw Material,2021-11-04 13:10:18,True
+V00132,Vertex Enterprises 40,IT Hardware,2021-11-12 22:52:57,True
+V00133,Lotus Supplies 22,Office Supplies,2021-11-18 13:57:14,True
+V00134,Nova Systems 77,Consulting,2021-11-19 19:37:53,True
+V00135,Maple Supplies 95,Facilities,2021-11-21 14:11:48,True
+V00136,Apex Tech 40,Office Supplies,2021-11-21 23:48:21,True
+V00137,Crest Enterprises 26,Facilities,2021-11-28 06:31:52,True
+V00138,Delta Enterprises 56,Raw Material,2021-12-02 13:14:30,True
+V00139,Delta Traders 29,Logistics,2021-12-07 08:02:03,True
+V00140,Summit Logistics 85,Facilities,2021-12-09 09:55:38,True
+V00141,Prime Industries 89,Raw Material,2021-12-09 16:22:00,True
+V00142,Coral Tech 29,Consulting,2021-12-11 19:24:00,True
+V00143,Vertex Tech 74,IT Hardware,2021-12-11 23:36:08,True
+V00144,Nova Traders 83,Office Supplies,2021-12-14 09:23:19,True
+V00145,Maple Solutions 10,Raw Material,2021-12-17 15:34:29,True
+V00146,Lotus Logistics 97,IT Hardware,2021-12-20 07:37:42,True
+V00147,Orbit Systems 68,Facilities,2021-12-20 21:44:53,True
+V00148,Quartz Solutions 38,Facilities,2021-12-21 03:03:59,True
+V00149,Prime Enterprises 19,Office Supplies,2021-12-25 10:08:12,True
+V00150,Falcon Works 23,Raw Material,2021-12-28 13:20:11,True
+V00151,Vertex Works 30,Facilities,2021-12-28 14:56:48,True
+V00152,Indus Logistics 80,Office Supplies,2021-12-30 21:20:03,True
+V00153,Coral Supplies 42,IT Hardware,2021-12-31 14:45:19,True
+V00154,Prime Works 41,Consulting,2021-12-31 15:40:39,True
+V00155,Summit Supplies 60,Facilities,2021-12-31 15:43:16,True
+V00156,Orbit Enterprises 96,Consulting,2022-01-02 20:44:55,True
+V00157,Delta Services 23,Logistics,2022-01-02 23:45:57,True
+V00158,Orbit Services 86,Logistics,2022-01-03 01:43:04,True
+V00159,Quartz Services 20,Raw Material,2022-01-03 10:12:23,True
+V00160,Delta Solutions 34,Consulting,2022-01-04 16:16:31,True
+V00161,Maple Supplies 64,Facilities,2022-01-05 18:30:53,True
+V00162,Quartz Logistics 58,Office Supplies,2022-01-07 01:33:13,True
+V00163,Apex Solutions 88,Logistics,2022-01-12 02:22:44,True
+V00164,Falcon Traders 87,IT Hardware,2022-01-14 05:55:34,True
+V00165,Indus Logistics 45,IT Hardware,2022-01-15 10:41:23,True
+V00166,Apex Services 73,Facilities,2022-01-15 23:27:08,True
+V00167,Falcon Supplies 76,Consulting,2022-01-17 06:04:30,True
+V00168,Quartz Works 31,Facilities,2022-01-23 14:51:45,True
+V00169,Indus Solutions 97,Facilities,2022-01-24 15:09:49,True
+V00170,Apex Works 41,Raw Material,2022-01-28 23:38:57,True
+V00171,Vertex Systems 81,IT Hardware,2022-01-29 21:49:07,True
+V00172,Crest Enterprises 73,Facilities,2022-01-31 14:32:43,True
+V00173,Zenith Works 15,Office Supplies,2022-02-01 22:13:21,True
+V00174,Falcon Enterprises 92,Facilities,2022-02-02 17:11:10,True
+V00175,Zenith Solutions 81,Office Supplies,2022-02-04 09:43:19,True
+V00176,Vertex Services 27,Consulting,2022-02-06 06:17:25,True
+V00177,Nova Logistics 51,Consulting,2022-02-06 07:09:45,True
+V00178,Falcon Tech 79,Consulting,2022-02-06 13:03:52,True
+V00179,Zenith Solutions 55,IT Hardware,2022-02-07 22:37:20,True
+V00180,Delta Industries 81,Logistics,2022-02-08 02:46:37,True
+V00181,Indus Enterprises 16,Logistics,2022-02-09 13:57:46,True
+V00182,Coral Traders 61,Consulting,2022-02-16 22:28:45,True
+V00183,Delta Traders 52,Facilities,2022-02-21 00:57:24,True
+V00184,Lotus Logistics 76,Logistics,2022-02-22 02:35:29,True
+V00185,Falcon Systems 55,Office Supplies,2022-02-23 02:44:01,True
+V00186,Summit Enterprises 76,Raw Material,2022-02-25 14:46:17,True
+V00187,Indus Tech 88,Office Supplies,2022-02-28 00:44:10,True
+V00188,Falcon Traders 13,Raw Material,2022-03-01 13:04:10,True
+V00189,Lotus Tech 35,Logistics,2022-03-02 14:37:27,True
+V00190,Crest Solutions 80,Consulting,2022-03-03 23:49:52,True
+V00191,Coral Services 82,Office Supplies,2022-03-05 18:06:01,True
+V00192,Lotus Logistics 55,Office Supplies,2022-03-06 06:28:17,True
+V00193,Vertex Systems 64,Consulting,2022-03-06 08:37:40,True
+V00194,Summit Industries 38,IT Hardware,2022-03-09 22:32:29,True
+V00195,Zenith Solutions 59,Raw Material,2022-03-10 08:12:52,True
+V00196,Maple Systems 77,Raw Material,2022-03-20 02:12:20,True
+V00197,Lotus Solutions 97,Office Supplies,2022-03-20 12:55:44,True
+V00198,Prime Solutions 34,Consulting,2022-03-20 14:45:16,True
+V00199,Quartz Services 27,Raw Material,2022-03-26 08:23:43,True
+V00200,Nova Traders 50,Consulting,2022-03-28 21:36:28,True
+V00201,Nova Logistics 86,Logistics,2022-04-03 15:15:51,True
+V00202,Summit Traders 24,Logistics,2022-04-13 08:55:55,True
+V00203,Indus Systems 38,Facilities,2022-04-13 22:54:02,True
+V00204,Nova Tech 93,Office Supplies,2022-04-14 00:34:44,True
+V00205,Indus Works 67,IT Hardware,2022-04-16 12:02:53,True
+V00206,Indus Solutions 75,Consulting,2022-04-21 19:46:41,True
+V00207,Zenith Services 13,IT Hardware,2022-04-25 07:05:19,True
+V00208,Apex Traders 61,Logistics,2022-04-29 03:21:45,True
+V00209,Maple Industries 50,Logistics,2022-05-03 06:17:19,True
+V00210,Falcon Supplies 74,Facilities,2022-05-04 01:49:13,True
+V00211,Indus Tech 59,Logistics,2022-05-09 11:03:41,True
+V00212,Nova Enterprises 49,Consulting,2022-05-09 18:47:27,True
+V00213,Maple Services 23,Office Supplies,2022-05-15 07:56:07,True
+V00214,Vertex Logistics 78,Facilities,2022-05-19 02:50:47,True
+V00215,Summit Systems 14,Office Supplies,2022-05-20 01:27:07,True
+V00216,Orbit Solutions 61,Consulting,2022-05-20 07:00:14,True
+V00217,Delta Traders 56,Raw Material,2022-05-20 07:47:14,True
+V00218,Apex Solutions 73,Office Supplies,2022-05-24 03:42:36,True
+V00219,Falcon Tech 55,Raw Material,2022-05-25 21:55:44,True
+V00220,Zenith Tech 69,Facilities,2022-05-28 11:41:18,True
+V00221,Indus Industries 84,Logistics,2022-05-29 12:25:37,True
+V00222,Nova Systems 61,Office Supplies,2022-05-31 00:28:24,True
+V00223,Maple Works 63,IT Hardware,2022-05-31 08:45:27,True
+V00224,Prime Enterprises 40,Consulting,2022-06-18 12:42:06,True
+V00225,Crest Logistics 55,Consulting,2022-06-20 22:38:09,True
+V00226,Indus Industries 20,Raw Material,2022-06-23 05:31:01,True
+V00227,Lotus Supplies 97,Consulting,2022-06-24 18:21:12,True
+V00228,Lotus Solutions 78,Raw Material,2022-06-26 22:10:47,True
+V00229,Crest Systems 39,IT Hardware,2022-06-27 03:17:39,True
+V00230,Nova Logistics 31,Facilities,2022-06-27 23:08:58,True
+V00231,Apex Traders 71,Raw Material,2022-07-03 21:33:17,True
+V00232,Apex Traders 40,Logistics,2022-07-05 20:50:25,True
+V00233,Vertex Industries 69,Raw Material,2022-07-07 08:42:54,True
+V00234,Quartz Traders 36,Logistics,2022-07-07 10:13:02,True
+V00235,Delta Supplies 73,Logistics,2022-07-08 04:04:55,True
+V00236,Vertex Tech 91,Consulting,2022-07-14 03:46:03,True
+V00237,Lotus Logistics 45,Consulting,2022-07-17 09:17:16,True
+V00238,Orbit Logistics 10,Logistics,2022-07-19 00:06:11,True
+V00239,Delta Systems 82,IT Hardware,2022-07-21 20:58:30,True
+V00240,Falcon Supplies 76,Raw Material,2022-07-22 21:14:04,True
+V00241,Indus Logistics 70,Consulting,2022-07-31 14:45:37,True
+V00242,Lotus Solutions 61,IT Hardware,2022-08-01 09:02:01,True
+V00243,Vertex Systems 85,Office Supplies,2022-08-05 08:01:54,True
+V00244,Prime Services 82,Consulting,2022-08-08 08:42:02,True
+V00245,Apex Tech 17,Office Supplies,2022-08-10 22:39:37,True
+V00246,Coral Works 80,Raw Material,2022-08-14 07:53:54,True
+V00247,Zenith Traders 82,Logistics,2022-08-16 10:47:01,True
+V00248,Indus Tech 12,Consulting,2022-08-19 16:35:19,True
+V00249,Orbit Supplies 86,Consulting,2022-08-24 02:03:49,True
+V00250,Indus Traders 29,IT Hardware,2022-08-25 10:21:57,True
+V00251,Zenith Traders 85,Consulting,2022-08-28 21:05:25,True
+V00252,Indus Enterprises 90,Consulting,2022-08-29 14:29:15,True
+V00253,Summit Enterprises 97,Consulting,2022-09-05 20:21:03,True
+V00254,Prime Services 68,Consulting,2022-09-06 01:56:02,True
+V00255,Zenith Solutions 26,Facilities,2022-09-08 17:10:20,True
+V00256,Apex Tech 89,Logistics,2022-09-10 23:20:59,True
+V00257,Apex Traders 74,Facilities,2022-09-18 18:48:14,True
+V00258,Prime Enterprises 85,Raw Material,2022-09-25 14:05:43,True
+V00259,Indus Solutions 42,Logistics,2022-09-27 03:45:32,True
+V00260,Falcon Tech 62,Facilities,2022-09-28 15:11:48,True
+V00261,Nova Supplies 14,IT Hardware,2022-10-03 03:37:32,True
+V00262,Lotus Systems 23,Office Supplies,2022-10-03 17:00:59,True
+V00263,Vertex Traders 88,Consulting,2022-10-14 09:24:59,True
+V00264,Vertex Solutions 29,Office Supplies,2022-10-16 04:30:41,True
+V00265,Nova Solutions 68,Logistics,2022-10-19 11:48:24,True
+V00266,Lotus Enterprises 47,Consulting,2022-10-22 04:59:26,True
+V00267,Maple Services 16,Raw Material,2022-10-25 20:05:11,True
+V00268,Crest Systems 26,Office Supplies,2022-10-28 15:34:07,True
+V00269,Crest Works 97,Logistics,2022-10-29 14:02:04,True
+V00270,Orbit Tech 94,Facilities,2022-11-03 16:16:57,True
+V00271,Indus Traders 37,Consulting,2022-11-04 03:31:12,True
+V00272,Vertex Solutions 73,Consulting,2022-11-06 23:35:15,True
+V00273,Prime Works 45,Office Supplies,2022-11-08 10:09:01,True
+V00274,Quartz Works 33,Raw Material,2022-11-09 12:36:25,True
+V00275,Falcon Traders 23,Facilities,2022-11-15 21:10:45,True
+V00276,Vertex Logistics 95,Office Supplies,2022-11-17 21:49:59,True
+V00277,Prime Systems 63,Raw Material,2022-11-24 18:57:26,True
+V00278,Prime Tech 96,Office Supplies,2022-11-25 03:29:14,True
+V00279,Prime Services 93,Consulting,2022-12-02 05:05:18,True
+V00280,Vertex Logistics 28,IT Hardware,2022-12-02 15:27:11,True
+V00281,Crest Solutions 42,Office Supplies,2022-12-04 15:46:26,True
+V00282,Delta Traders 22,Consulting,2022-12-06 19:19:25,True
+V00283,Coral Logistics 18,IT Hardware,2022-12-08 15:25:02,True
+V00284,Delta Works 22,Consulting,2022-12-11 01:26:46,True
+V00285,Coral Tech 81,Raw Material,2022-12-18 04:36:22,True
+V00286,Quartz Industries 60,Office Supplies,2022-12-24 13:05:10,True
+V00287,Prime Enterprises 93,Consulting,2022-12-26 06:19:22,True
+V00288,Apex Enterprises 64,Raw Material,2023-01-04 05:50:47,True
+V00289,Coral Systems 65,Raw Material,2023-01-15 19:07:00,True
+V00290,Indus Solutions 73,Facilities,2023-01-19 15:25:03,True
+V00291,Quartz Tech 38,Office Supplies,2023-01-20 00:12:31,True
+V00292,Summit Systems 51,IT Hardware,2023-01-22 22:30:33,True
+V00293,Orbit Supplies 88,Office Supplies,2023-01-24 07:47:44,True
+V00294,Apex Works 29,Logistics,2023-01-25 21:56:37,True
+V00295,Prime Logistics 70,Office Supplies,2023-02-04 08:48:24,True
+V00296,Lotus Systems 31,IT Hardware,2023-02-10 01:07:26,True
+V00297,Prime Industries 83,Facilities,2023-02-11 17:39:01,True
+V00298,Orbit Systems 27,Facilities,2023-02-17 07:19:52,True
+V00299,Delta Systems 14,Office Supplies,2023-02-22 15:07:41,True
+V00300,Quartz Systems 57,IT Hardware,2023-02-23 02:20:35,True
+V00301,Vertex Logistics 17,Office Supplies,2023-02-27 01:13:55,True
+V00302,Prime Tech 26,Consulting,2023-02-27 23:22:31,True
+V00303,Crest Logistics 43,Facilities,2023-02-28 01:27:56,True
+V00304,Indus Services 21,Logistics,2023-03-03 22:15:04,True
+V00305,Lotus Logistics 39,Office Supplies,2023-03-08 11:20:50,True
+V00306,Zenith Systems 45,Raw Material,2023-03-09 04:57:29,True
+V00307,Orbit Solutions 19,Office Supplies,2023-03-10 03:14:45,True
+V00308,Vertex Traders 23,Facilities,2023-03-12 03:42:55,True
+V00309,Summit Tech 25,IT Hardware,2023-03-14 05:41:47,True
+V00310,Vertex Traders 33,Logistics,2023-03-16 07:56:02,True
+V00311,Coral Industries 85,Facilities,2023-03-22 12:39:16,True
+V00312,Delta Services 75,Office Supplies,2023-03-22 12:42:51,True
+V00313,Indus Supplies 22,Logistics,2023-03-23 00:43:51,True
+V00314,Zenith Supplies 94,IT Hardware,2023-03-24 06:14:23,True
+V00315,Crest Services 94,IT Hardware,2023-04-04 04:16:59,True
+V00316,Coral Enterprises 95,IT Hardware,2023-04-05 21:52:36,True
+V00317,Summit Services 19,Facilities,2023-04-08 02:16:50,True
+V00318,Crest Industries 64,Facilities,2023-04-13 17:35:28,True
+V00319,Maple Enterprises 71,Raw Material,2023-04-15 15:29:13,True
+V00320,Maple Works 96,Office Supplies,2023-04-16 04:44:53,True
+V00321,Falcon Works 72,Office Supplies,2023-04-16 06:47:16,True
+V00322,Indus Traders 64,Logistics,2023-04-16 22:04:26,True
+V00323,Lotus Tech 60,Facilities,2023-04-20 05:48:31,True
+V00324,Prime Systems 56,IT Hardware,2023-04-20 19:13:31,True
+V00325,Orbit Services 86,Office Supplies,2023-04-21 08:37:01,True
+V00326,Falcon Services 32,IT Hardware,2023-04-24 16:41:19,True
+V00327,Summit Traders 98,IT Hardware,2023-05-03 10:42:06,True
+V00328,Maple Logistics 78,IT Hardware,2023-05-05 09:19:00,True
+V00329,Coral Logistics 36,Office Supplies,2023-05-05 13:43:18,True
+V00330,Quartz Logistics 15,Facilities,2023-05-06 08:01:37,True
+V00331,Falcon Works 50,Office Supplies,2023-05-06 08:11:28,True
+V00332,Delta Services 65,Consulting,2023-05-13 14:12:15,True
+V00333,Maple Tech 12,Consulting,2023-05-15 01:25:26,True
+V00334,Apex Supplies 80,Facilities,2023-05-16 17:39:32,True
+V00335,Maple Traders 43,Raw Material,2023-05-19 03:04:49,True
+V00336,Zenith Services 82,Facilities,2023-05-27 16:24:55,True
+V00337,Nova Logistics 11,IT Hardware,2023-05-28 22:29:19,True
+V00338,Coral Logistics 55,IT Hardware,2023-05-29 16:52:06,True
+V00339,Lotus Logistics 31,Facilities,2023-06-06 05:12:32,True
+V00340,Lotus Logistics 92,IT Hardware,2023-06-06 09:18:21,True
+V00341,Coral Industries 11,Logistics,2023-06-13 19:32:11,True
+V00342,Delta Works 24,IT Hardware,2023-06-14 09:51:08,True
+V00343,Orbit Services 54,IT Hardware,2023-06-16 19:06:30,True
+V00344,Nova Tech 52,Raw Material,2023-06-20 00:32:58,True
+V00345,Crest Systems 71,Office Supplies,2023-06-21 09:03:42,True
+V00346,Falcon Supplies 11,Consulting,2023-06-24 06:27:53,True
+V00347,Nova Services 54,Logistics,2023-06-24 09:26:17,True
+V00348,Summit Logistics 76,Facilities,2023-06-25 22:02:57,True
+V00349,Falcon Tech 86,Consulting,2023-06-26 23:05:50,True
+V00350,Vertex Services 85,Raw Material,2023-06-30 13:10:56,True
+V00351,Prime Traders 33,Consulting,2023-07-01 16:01:00,True
+V00352,Indus Logistics 68,Office Supplies,2023-07-05 22:14:17,True
+V00353,Nova Works 26,IT Hardware,2023-07-06 17:57:43,True
+V00354,Crest Traders 50,Facilities,2023-07-09 21:42:59,True
+V00355,Lotus Systems 36,Office Supplies,2023-07-11 15:34:36,True
+V00356,Coral Systems 86,Raw Material,2023-07-15 12:14:36,True
+V00357,Nova Supplies 97,IT Hardware,2023-07-21 13:44:59,True
+V00358,Zenith Industries 87,Office Supplies,2023-07-26 14:39:53,True
+V00359,Quartz Tech 77,Facilities,2023-07-27 15:19:52,True
+V00360,Falcon Logistics 19,Consulting,2023-08-02 09:49:09,True
+V00361,Summit Tech 78,IT Hardware,2023-08-07 00:03:40,True
+V00362,Delta Supplies 63,Office Supplies,2023-08-07 14:24:07,True
+V00363,Quartz Enterprises 49,Consulting,2023-08-13 01:52:08,True
+V00364,Apex Tech 23,Raw Material,2023-08-15 05:42:12,True
+V00365,Maple Logistics 97,Office Supplies,2023-08-19 10:36:37,True
+V00366,Quartz Industries 73,Facilities,2023-08-27 15:20:49,True
+V00367,Crest Systems 86,Facilities,2023-08-29 05:45:11,True
+V00368,Coral Tech 16,Office Supplies,2023-08-29 06:14:07,True
+V00369,Delta Solutions 69,Facilities,2023-09-11 13:20:38,True
+V00370,Summit Logistics 90,Office Supplies,2023-09-12 05:18:34,True
+V00371,Orbit Works 17,Consulting,2023-09-13 11:36:30,True
+V00372,Falcon Solutions 96,Raw Material,2023-09-13 22:49:55,True
+V00373,Lotus Tech 85,Facilities,2023-09-18 10:10:12,True
+V00374,Prime Services 34,Raw Material,2023-09-19 02:28:52,True
+V00375,Prime Enterprises 92,Raw Material,2023-09-21 06:51:07,True
+V00376,Falcon Services 28,Logistics,2023-09-21 10:23:50,True
+V00377,Maple Tech 45,Raw Material,2023-09-24 12:13:16,True
+V00378,Delta Solutions 65,IT Hardware,2023-09-25 17:47:25,True
+V00379,Nova Industries 64,IT Hardware,2023-09-28 13:42:33,True
+V00380,Summit Tech 12,Office Supplies,2023-10-04 21:19:05,True
+V00381,Apex Solutions 63,IT Hardware,2023-10-08 18:48:40,True
+V00382,Crest Systems 24,Raw Material,2023-10-09 07:41:40,True
+V00383,Delta Works 67,IT Hardware,2023-10-12 23:11:51,True
+V00384,Indus Industries 85,Consulting,2023-10-14 15:38:56,True
+V00385,Delta Traders 73,IT Hardware,2023-10-15 17:26:52,True
+V00386,Crest Supplies 49,Logistics,2023-10-17 08:51:50,True
+V00387,Apex Services 24,Raw Material,2023-10-18 09:02:43,True
+V00388,Summit Solutions 37,Logistics,2023-10-22 18:58:50,True
+V00389,Coral Industries 75,Office Supplies,2023-10-23 12:57:51,True
+V00390,Prime Works 19,Office Supplies,2023-10-23 20:31:07,True
+V00391,Apex Services 36,Consulting,2023-10-26 21:24:20,True
+V00392,Prime Tech 23,Logistics,2023-10-28 09:12:47,True
+V00393,Delta Traders 24,Consulting,2023-10-29 11:19:31,True
+V00394,Falcon Traders 85,Logistics,2023-10-30 04:37:19,True
+V00395,Indus Services 11,IT Hardware,2023-11-01 10:50:55,True
+V00396,Delta Services 17,Logistics,2023-11-08 06:03:34,True
+V00397,Nova Enterprises 29,Raw Material,2023-11-08 15:36:55,True
+V00398,Nova Supplies 60,Consulting,2023-11-11 00:31:04,True
+V00399,Quartz Systems 26,Office Supplies,2023-11-12 10:49:01,True
+V00400,Prime Traders 81,Office Supplies,2023-11-13 18:53:46,True
+V00401,Falcon Enterprises 66,Raw Material,2023-11-17 02:51:11,True
+V00402,Summit Enterprises 88,IT Hardware,2023-11-17 06:16:15,True
+V00403,Lotus Supplies 25,Logistics,2023-11-21 07:34:26,True
+V00404,Lotus Logistics 83,IT Hardware,2023-11-22 00:59:47,True
+V00405,Zenith Traders 10,Logistics,2023-11-25 22:46:02,True
+V00406,Prime Supplies 15,Raw Material,2023-11-27 03:34:45,True
+V00407,Crest Logistics 40,Consulting,2023-11-27 17:48:51,True
+V00408,Zenith Industries 63,Logistics,2023-12-01 22:40:27,True
+V00409,Indus Solutions 45,Office Supplies,2023-12-06 23:05:19,True
+V00410,Crest Logistics 50,IT Hardware,2023-12-08 08:02:56,True
+V00411,Crest Industries 32,Consulting,2023-12-15 12:26:17,True
+V00412,Summit Systems 33,IT Hardware,2023-12-17 19:07:53,True
+V00413,Prime Systems 93,Logistics,2023-12-23 01:34:55,True
+V00414,Nova Logistics 51,Consulting,2023-12-25 22:25:21,True
+V00415,Quartz Enterprises 68,Consulting,2023-12-28 01:10:34,True
+V00416,Summit Industries 85,Raw Material,2023-12-28 06:58:49,True
+V00417,Delta Works 85,Office Supplies,2023-12-28 23:57:14,True
+V00418,Zenith Traders 26,Logistics,2023-12-29 08:52:47,True
+V00419,Quartz Enterprises 48,IT Hardware,2024-01-02 16:05:49,True
+V00420,Indus Solutions 77,Raw Material,2024-01-07 05:36:45,True
+V00421,Crest Services 45,Raw Material,2024-01-08 21:22:13,True
+V00422,Maple Solutions 51,IT Hardware,2024-01-10 05:29:20,True
+V00423,Coral Logistics 41,Consulting,2024-01-15 10:06:24,True
+V00424,Coral Systems 70,Logistics,2024-01-16 17:04:00,True
+V00425,Maple Enterprises 82,IT Hardware,2024-01-16 18:57:05,True
+V00426,Crest Enterprises 55,IT Hardware,2024-01-23 08:50:22,True
+V00427,Apex Works 72,Raw Material,2024-01-25 14:17:57,True
+V00428,Indus Industries 62,Raw Material,2024-01-27 15:21:31,True
+V00429,Nova Systems 52,Logistics,2024-02-03 03:52:12,True
+V00430,Nova Traders 54,Consulting,2024-02-05 10:03:09,True
+V00431,Lotus Solutions 21,Logistics,2024-02-05 16:32:16,True
+V00432,Zenith Tech 95,Consulting,2024-02-10 17:46:54,True
+V00433,Orbit Logistics 32,Raw Material,2024-02-14 15:24:54,True
+V00434,Lotus Services 67,Consulting,2024-02-15 08:17:59,True
+V00435,Coral Logistics 41,Facilities,2024-02-16 06:58:32,True
+V00436,Quartz Traders 46,Facilities,2024-02-21 21:37:25,True
+V00437,Summit Traders 48,Logistics,2024-02-22 23:33:59,True
+V00438,Lotus Tech 50,Logistics,2024-02-25 16:33:04,True
+V00439,Vertex Tech 60,IT Hardware,2024-02-29 08:10:22,True
+V00440,Crest Solutions 47,Facilities,2024-03-04 03:37:59,True
+V00441,Indus Industries 56,Facilities,2024-03-12 08:11:52,True
+V00442,Maple Traders 93,Logistics,2024-03-14 18:26:51,True
+V00443,Delta Systems 80,IT Hardware,2024-03-20 06:36:39,True
+V00444,Quartz Supplies 32,Facilities,2024-03-20 18:33:30,True
+V00445,Maple Services 47,IT Hardware,2024-03-22 08:21:06,True
+V00446,Zenith Solutions 63,Office Supplies,2024-03-31 01:59:55,True
+V00447,Lotus Enterprises 89,Facilities,2024-04-03 06:30:04,True
+V00448,Vertex Traders 68,Facilities,2024-04-05 20:27:46,True
+V00449,Crest Logistics 27,Facilities,2024-04-09 15:35:32,True
+V00450,Indus Services 65,Raw Material,2024-04-09 19:44:33,True
+V00451,Prime Services 85,Raw Material,2024-04-12 02:26:46,True
+V00452,Coral Solutions 63,Raw Material,2024-04-16 19:20:51,True
+V00453,Prime Logistics 33,Consulting,2024-04-20 04:53:53,True
+V00454,Indus Solutions 19,Facilities,2024-04-20 16:45:17,True
+V00455,Quartz Systems 66,Raw Material,2024-04-25 18:31:34,True
+V00456,Nova Solutions 38,Raw Material,2024-04-26 09:15:06,True
+V00457,Summit Tech 73,Logistics,2024-04-26 23:49:01,True
+V00458,Falcon Works 93,Office Supplies,2024-04-27 17:13:03,True
+V00459,Crest Solutions 22,Raw Material,2024-04-29 17:13:18,True
+V00460,Lotus Systems 72,Raw Material,2024-05-01 20:23:06,True
+V00461,Crest Solutions 91,Consulting,2024-05-06 20:22:38,True
+V00462,Lotus Systems 37,IT Hardware,2024-05-07 09:52:31,True
+V00463,Zenith Services 39,Logistics,2024-05-07 17:54:36,True
+V00464,Prime Supplies 16,Office Supplies,2024-05-14 00:23:52,True
+V00465,Maple Solutions 29,Logistics,2024-05-15 12:07:40,True
+V00466,Apex Tech 87,Logistics,2024-05-19 03:59:30,True
+V00467,Falcon Traders 25,Consulting,2024-05-24 22:38:38,True
+V00468,Quartz Solutions 19,Office Supplies,2024-05-25 14:36:02,True
+V00469,Indus Works 95,Raw Material,2024-05-26 10:02:04,True
+V00470,Summit Works 56,Office Supplies,2024-06-01 19:12:26,True
+V00471,Prime Systems 31,Facilities,2024-06-02 19:56:38,True
+V00472,Zenith Traders 83,Logistics,2024-06-05 00:49:03,True
+V00473,Indus Systems 15,Logistics,2024-06-15 20:37:23,True
+V00474,Zenith Traders 74,Office Supplies,2024-06-18 17:14:59,True
+V00475,Maple Enterprises 86,Office Supplies,2024-06-23 18:29:51,True
+V00476,Crest Enterprises 68,Office Supplies,2024-06-27 02:43:25,True
+V00477,Orbit Tech 52,Consulting,2024-06-30 00:10:37,True
+V00478,Quartz Enterprises 62,IT Hardware,2024-07-02 19:26:47,True
+V00479,Quartz Tech 71,Facilities,2024-07-05 01:31:29,True
+V00480,Prime Enterprises 12,IT Hardware,2024-07-07 17:20:53,True
+V00481,Falcon Services 62,Consulting,2024-07-11 03:22:10,True
+V00482,Lotus Tech 26,Logistics,2024-07-11 14:37:55,True
+V00483,Crest Tech 93,IT Hardware,2024-07-21 07:49:35,True
+V00484,Coral Services 30,Raw Material,2024-07-22 15:13:11,True
+V00485,Maple Services 12,Raw Material,2024-07-27 15:03:10,True
+V00486,Lotus Logistics 44,Consulting,2024-08-01 04:21:05,True
+V00487,Quartz Logistics 37,Office Supplies,2024-08-03 02:40:15,True
+V00488,Apex Services 38,Logistics,2024-08-03 14:54:05,True
+V00489,Lotus Traders 32,Logistics,2024-08-06 16:36:06,True
+V00490,Nova Industries 40,Raw Material,2024-08-14 01:47:41,True
+V00491,Apex Tech 48,Office Supplies,2024-08-17 22:59:12,True
+V00492,Vertex Enterprises 79,Office Supplies,2024-08-25 04:44:20,True
+V00493,Summit Traders 37,Raw Material,2024-08-27 03:35:07,True
+V00494,Delta Works 98,Office Supplies,2024-08-29 07:53:21,True
+V00495,Falcon Enterprises 61,Facilities,2024-08-31 14:05:28,True
+V00496,Orbit Enterprises 17,Raw Material,2024-08-31 14:27:17,True
+V00497,Coral Logistics 27,Facilities,2024-09-04 04:43:19,True
+V00498,Falcon Logistics 40,IT Hardware,2024-09-05 13:33:13,True
+V00499,Quartz Systems 91,IT Hardware,2024-09-07 11:59:19,True
+V00500,Apex Supplies 14,IT Hardware,2024-09-10 22:13:01,True
+V00501,Summit Services 72,Consulting,2024-09-20 08:46:20,True
+V00502,Maple Services 67,Logistics,2024-09-26 18:42:11,True
+V00503,Maple Systems 76,Office Supplies,2024-09-30 04:01:25,True
+V00504,Vertex Logistics 78,Consulting,2024-10-05 00:44:55,True
+V00505,Zenith Systems 58,Consulting,2024-10-18 09:38:45,True
+V00506,Delta Services 98,IT Hardware,2024-10-19 02:02:42,True
+V00507,Maple Works 57,Logistics,2024-10-20 10:49:13,True
+V00508,Orbit Tech 28,Logistics,2024-10-27 19:01:22,True
+V00509,Indus Services 93,Logistics,2024-10-28 14:12:30,True
+V00510,Quartz Systems 58,IT Hardware,2024-10-31 11:38:38,True
+V00511,Crest Supplies 18,Logistics,2025-01-31 04:06:41,True
+V00512,Zenith Traders 92,Logistics,2025-02-03 01:13:51,True
+V00513,Lotus Traders 91,Logistics,2025-02-06 23:12:08,True
+V00514,Indus Works 47,Raw Material,2025-02-08 18:12:56,False
+V00515,Coral Solutions 36,IT Hardware,2025-02-09 11:52:52,False
+V00516,Quartz Traders 32,Raw Material,2025-02-10 14:02:41,True
+V00517,Zenith Supplies 12,Logistics,2025-02-16 15:27:44,False
+V00518,Delta Enterprises 32,IT Hardware,2025-02-17 19:58:55,True
+V00519,Prime Enterprises 53,Facilities,2025-02-22 22:43:52,True
+V00520,Vertex Industries 68,Consulting,2025-02-28 05:14:10,False
+V00521,Summit Tech 91,Consulting,2025-03-01 02:27:06,True
+V00522,Falcon Industries 59,Facilities,2025-03-03 23:17:21,True
+V00523,Orbit Systems 57,Logistics,2025-03-04 09:18:24,False
+V00524,Coral Industries 82,Consulting,2025-03-07 11:07:16,True
+V00525,Crest Logistics 25,Consulting,2025-03-09 09:10:17,True
+V00526,Crest Systems 95,Office Supplies,2025-03-10 23:36:41,True
+V00527,Delta Services 93,Facilities,2025-03-12 21:40:41,True
+V00528,Falcon Supplies 10,Consulting,2025-03-13 03:26:26,True
+V00529,Falcon Works 50,Consulting,2025-03-13 06:24:26,True
+V00530,Prime Enterprises 74,Office Supplies,2025-03-14 06:24:51,True
+V00531,Crest Tech 98,Consulting,2025-03-22 23:14:43,True
+V00532,Coral Logistics 20,Logistics,2025-03-24 18:59:54,True
+V00533,Lotus Tech 48,Consulting,2025-03-26 03:45:55,True
+V00534,Delta Enterprises 68,Facilities,2025-03-27 01:17:47,False
+V00535,Nova Supplies 55,Office Supplies,2025-03-30 08:02:20,False
+V00536,Prime Traders 21,Consulting,2025-03-30 20:18:18,True
+V00537,Coral Industries 44,Consulting,2025-04-01 19:24:15,True
+V00538,Delta Services 34,IT Hardware,2025-04-03 14:09:26,False
+V00539,Orbit Works 34,Consulting,2025-04-03 19:11:05,True
+V00540,Lotus Tech 87,Facilities,2025-04-04 01:36:41,True
+V00541,Orbit Solutions 14,Office Supplies,2025-04-07 20:02:01,True
+V00542,Quartz Enterprises 40,IT Hardware,2025-04-08 08:37:18,False
+V00543,Summit Traders 78,Office Supplies,2025-04-08 14:45:54,False
+V00544,Vertex Solutions 89,Raw Material,2025-04-08 15:29:10,True
+V00545,Orbit Works 60,IT Hardware,2025-04-09 01:07:43,True
+V00546,Lotus Supplies 79,Office Supplies,2025-04-10 18:57:15,True
+V00547,Falcon Systems 64,Office Supplies,2025-04-12 03:30:26,True
+V00548,Orbit Systems 90,IT Hardware,2025-04-14 06:29:06,False
+V00549,Maple Traders 75,Consulting,2025-04-18 08:01:59,False
+V00550,Nova Logistics 16,IT Hardware,2025-04-19 10:20:27,True
+V00551,Apex Works 57,Consulting,2025-04-19 21:00:59,True
+V00552,Zenith Industries 73,Consulting,2025-04-22 15:15:06,True
+V00553,Maple Systems 48,Facilities,2025-04-23 12:16:13,True
+V00554,Indus Systems 37,Logistics,2025-04-25 15:06:43,True
+V00555,Zenith Tech 41,Office Supplies,2025-04-29 19:49:59,False
+V00556,Orbit Services 50,Consulting,2025-05-02 23:11:21,False
+V00557,Summit Services 96,Logistics,2025-05-04 00:51:50,True
+V00558,Quartz Systems 59,IT Hardware,2025-05-04 20:52:17,True
+V00559,Prime Enterprises 39,Facilities,2025-05-07 08:49:23,True
+V00560,Vertex Supplies 57,Facilities,2025-05-14 18:36:18,True
+V00561,Nova Tech 44,Logistics,2025-05-16 16:48:03,True
+V00562,Indus Solutions 64,Raw Material,2025-05-18 23:45:16,True
+V00563,Maple Logistics 88,Logistics,2025-05-19 04:26:45,True
+V00564,Indus Tech 76,Office Supplies,2025-05-23 09:59:01,True
+V00565,Crest Services 71,Raw Material,2025-05-26 04:00:26,True
+V00566,Quartz Solutions 88,Logistics,2025-05-27 10:11:34,True
+V00567,Apex Solutions 32,IT Hardware,2025-05-27 22:42:05,True
+V00568,Apex Works 75,Logistics,2025-05-28 20:25:49,False
+V00569,Indus Industries 52,Office Supplies,2025-06-02 14:30:28,False
+V00570,Maple Tech 52,Logistics,2025-06-05 15:54:26,True
+V00571,Lotus Systems 86,Office Supplies,2025-06-06 03:36:49,True
+V00572,Zenith Logistics 19,Raw Material,2025-06-10 16:59:50,True
+V00573,Nova Works 21,Facilities,2025-06-12 13:54:03,True
+V00574,Nova Enterprises 15,IT Hardware,2025-06-14 14:56:17,True
+V00575,Delta Enterprises 52,Facilities,2025-06-16 17:08:24,True
+V00576,Vertex Industries 89,Office Supplies,2025-06-18 22:35:49,False
+V00577,Summit Logistics 27,Office Supplies,2025-06-22 17:40:40,False
+V00578,Crest Tech 23,Consulting,2025-06-22 19:55:23,False
+V00579,Zenith Industries 63,Office Supplies,2025-06-23 10:49:12,True
+V00580,Prime Services 46,Raw Material,2025-06-30 02:18:44,True
+V00581,Falcon Supplies 33,Facilities,2025-07-02 16:31:27,True
+V00582,Falcon Systems 45,IT Hardware,2025-07-03 23:19:47,False
+V00583,Zenith Logistics 71,Logistics,2025-07-04 13:12:21,True
+V00584,Coral Services 14,Logistics,2025-07-06 15:09:38,False
+V00585,Apex Services 13,IT Hardware,2025-07-08 07:38:34,False
+V00586,Orbit Services 40,Facilities,2025-07-10 21:12:20,True
+V00587,Apex Solutions 64,Consulting,2025-07-17 02:35:38,True
+V00588,Vertex Industries 87,Raw Material,2025-07-21 21:26:21,True
+V00589,Crest Traders 30,Logistics,2025-07-25 08:20:18,True
+V00590,Coral Supplies 54,Logistics,2025-07-26 04:36:42,True
+V00591,Delta Tech 97,IT Hardware,2025-07-30 08:24:21,True
+V00592,Falcon Tech 78,IT Hardware,2025-07-31 10:56:08,False
+V00593,Zenith Logistics 93,Office Supplies,2025-08-01 11:06:04,True
+V00594,Crest Tech 43,Raw Material,2025-08-01 21:12:06,True
+V00595,Falcon Tech 50,Logistics,2025-08-03 21:26:29,True
+V00596,Prime Solutions 40,Office Supplies,2025-08-03 23:11:11,True
+V00597,Indus Systems 31,Facilities,2025-08-04 13:55:52,False
+V00598,Apex Systems 86,IT Hardware,2025-08-05 09:42:31,True
+V00599,Vertex Services 31,Raw Material,2025-08-06 14:34:43,True
+V00600,Zenith Services 77,IT Hardware,2025-08-06 22:04:48,True
+V00601,Vertex Systems 81,Raw Material,2025-08-12 10:34:18,True
+V00602,Zenith Tech 47,Facilities,2025-08-13 00:06:29,True
+V00603,Indus Services 31,Facilities,2025-08-14 03:55:27,True
+V00604,Quartz Enterprises 47,IT Hardware,2025-08-14 15:59:55,False
+V00605,Lotus Works 27,Consulting,2025-08-14 21:19:36,True
+V00606,Maple Solutions 48,Logistics,2025-08-16 19:06:30,True
+V00607,Lotus Supplies 61,Logistics,2025-08-16 20:29:21,True
+V00608,Orbit Tech 40,IT Hardware,2025-08-17 19:03:07,False
+V00609,Delta Traders 68,Consulting,2025-08-18 10:15:44,True
+V00610,Orbit Industries 39,Facilities,2025-08-18 23:23:20,True
+V00611,Delta Enterprises 16,IT Hardware,2025-08-21 00:37:51,False
+V00612,Vertex Industries 51,Consulting,2025-08-21 10:32:21,True
+V00613,Indus Logistics 41,Raw Material,2025-08-27 22:55:28,False
+V00614,Quartz Solutions 13,Office Supplies,2025-08-29 15:31:49,False
+V00615,Orbit Supplies 57,Raw Material,2025-08-30 00:31:21,True
+V00616,Zenith Traders 31,Office Supplies,2025-09-04 22:02:10,True
+V00617,Orbit Systems 93,IT Hardware,2025-09-09 17:45:07,True
+V00618,Lotus Solutions 52,Raw Material,2025-09-11 19:33:00,True
+V00619,Prime Industries 89,Consulting,2025-09-12 19:53:55,True
+V00620,Lotus Solutions 11,IT Hardware,2025-09-16 09:40:37,False
+V00621,Maple Logistics 57,Logistics,2025-09-19 13:51:47,True
+V00622,Coral Supplies 12,Raw Material,2025-09-20 11:08:19,True
+V00623,Orbit Works 56,Logistics,2025-09-20 17:55:07,True
+V00624,Indus Traders 36,Raw Material,2025-09-21 09:02:14,True
+V00625,Crest Enterprises 53,IT Hardware,2025-09-24 07:45:54,False
+V00626,Prime Logistics 64,Consulting,2025-09-26 11:36:26,True
+V00627,Apex Services 36,Office Supplies,2025-09-28 05:12:19,True
+V00628,Prime Tech 22,IT Hardware,2025-09-28 07:23:40,True
+V00629,Coral Enterprises 29,Raw Material,2025-09-28 20:20:07,True
+V00630,Lotus Works 56,Logistics,2025-09-29 09:36:22,False
+V00631,Maple Logistics 82,Logistics,2025-09-30 04:29:27,True
+V00632,Summit Logistics 47,Raw Material,2025-09-30 17:15:35,True
+V00633,Quartz Systems 59,Consulting,2025-10-02 06:22:01,False
+V00634,Coral Systems 52,Office Supplies,2025-10-02 07:10:16,True
+V00635,Delta Solutions 45,Logistics,2025-10-03 09:21:25,True
+V00636,Orbit Tech 44,Office Supplies,2025-10-03 16:03:40,True
+V00637,Lotus Solutions 45,Facilities,2025-10-04 06:03:28,True
+V00638,Lotus Traders 39,Facilities,2025-10-07 14:36:38,False
+V00639,Apex Tech 79,Consulting,2025-10-08 01:09:06,True
+V00640,Orbit Systems 63,Consulting,2025-10-08 08:35:45,False
+V00641,Coral Industries 53,Consulting,2025-10-11 15:13:12,True
+V00642,Vertex Tech 56,Consulting,2025-10-12 00:57:49,False
+V00643,Prime Enterprises 75,Logistics,2025-10-13 14:54:05,True
+V00644,Prime Logistics 32,Facilities,2025-10-15 07:54:08,False
+V00645,Apex Services 67,Office Supplies,2025-10-16 04:48:20,True
+V00646,Apex Enterprises 96,Consulting,2025-10-18 14:40:54,True
+V00647,Nova Logistics 10,Office Supplies,2025-10-21 07:27:22,True
+V00648,Crest Services 57,Office Supplies,2025-10-25 02:24:36,False
+V00649,Prime Services 68,Office Supplies,2025-10-26 07:52:11,True
+V00650,Quartz Supplies 88,Logistics,2025-10-29 09:39:37,True
+V00651,Crest Logistics 96,Facilities,2025-11-04 03:23:29,False
+V00652,Falcon Supplies 92,Raw Material,2025-11-04 14:22:55,True
+V00653,Falcon Enterprises 18,IT Hardware,2025-11-06 03:11:32,True
+V00654,Zenith Supplies 37,Logistics,2025-11-07 01:59:04,True
+V00655,Falcon Enterprises 89,Logistics,2025-11-13 00:55:56,False
+V00656,Orbit Industries 35,Raw Material,2025-11-13 13:37:02,False
+V00657,Coral Tech 16,Raw Material,2025-11-14 12:39:51,False
+V00658,Crest Solutions 49,Consulting,2025-11-15 15:15:28,True
+V00659,Summit Works 21,Facilities,2025-11-17 17:15:46,False
+V00660,Prime Supplies 52,Raw Material,2025-11-18 00:50:01,True
+V00661,Prime Tech 27,Logistics,2025-11-18 12:37:52,True
+V00662,Nova Industries 10,IT Hardware,2025-11-20 07:30:29,True
+V00663,Crest Industries 21,Facilities,2025-11-20 08:50:33,True
+V00664,Apex Industries 37,Consulting,2025-11-23 10:58:59,True
+V00665,Lotus Systems 80,Office Supplies,2025-11-26 02:30:58,False
+V00666,Delta Systems 96,IT Hardware,2025-11-26 10:41:57,True
