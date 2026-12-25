@@ -4,7 +4,7 @@ AI-powered adaptive payment firewall for detecting suspicious payments and invoi
 College mini project, CSE (Data Science), Acharya Institute of Technology.
 
 ## Status
-Done: synthetic dataset and PostgreSQL schema. Detection, scoring, API and website are not built yet.
+Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history) and PostgreSQL schema. Detection, scoring, API and website are not built yet.
 
 ## Run
 Needs Python 3 with `pandas` and `numpy`, and PostgreSQL 13+.

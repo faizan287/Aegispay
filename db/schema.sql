@@ -20,6 +20,18 @@ CREATE TABLE vendor_bank_accounts (
   CHECK (verified_at IS NULL OR verified_at >= added_at)
 );
 
+-- Phone/email HISTORY: a contact changed just before a bank change must not be used to confirm it.
+CREATE TABLE vendor_contacts (
+  contact_id     TEXT PRIMARY KEY,
+  vendor_id      TEXT NOT NULL REFERENCES vendors,
+  channel        TEXT NOT NULL CHECK (channel IN ('PHONE','EMAIL')),
+  value          TEXT NOT NULL,
+  added_at       TIMESTAMP NOT NULL,
+  verified_at    TIMESTAMP,
+  CHECK (verified_at IS NULL OR verified_at >= added_at)
+);
+CREATE INDEX ON vendor_contacts (vendor_id, channel, added_at);
+
 CREATE TABLE purchase_orders (
   po_id          TEXT PRIMARY KEY,
   vendor_id      TEXT NOT NULL REFERENCES vendors,

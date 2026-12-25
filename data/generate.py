@@ -23,7 +23,7 @@ W2 = "Tech Supplies Logistics Industries Services Traders Systems Solutions Ente
 class Gen:
     def __init__(self, seed):
         self.r = np.random.default_rng(seed)
-        self.vendors, self.accounts, self.pos, self.inv = [], [], [], []
+        self.vendors, self.accounts, self.contacts, self.pos, self.inv = [], [], [], [], []
 
     def chance(self, p):
         return self.r.random() < p
@@ -41,6 +41,24 @@ class Gen:
         self.accounts.append(a)
         return a
 
+    def contact(self, v, channel, added, verified):
+        n = self.r.integers(0, 10**5)
+        value = f"accounts{n:05d}@vendor.example" if channel == "EMAIL" else f"+91-00000-{n:05d}"  # fake on purpose
+        self.contacts.append(dict(vendor=v["k"], channel=channel, value=value, added_at=added, verified_at=verified))
+
+    def request_time(self, v, received, fraud):
+        """Mostly office hours. Honest late work exists, and most fraud is also filed in office hours."""
+        p = .10 if fraud == "duplicate" else .35 if fraud else .15 if v["category"] == "Logistics" else .03
+        t = received + self.days(.2, 8)
+        day = t.normalize()
+        if self.chance(p):
+            return max(day + pd.Timedelta(hours=self.r.uniform(21, 29)), received).floor("s")  # 9 PM to 5 AM
+        while True:
+            c = day + pd.Timedelta(hours=self.r.uniform(9, 18))
+            if day.dayofweek < 5 and c >= received:
+                return c.floor("s")
+            day += pd.Timedelta(days=1)
+
     def vendor(self, registered, kyc=True, base=None):
         cat = self.r.choice(list(CATS))
         v = dict(k=len(self.vendors), vendor_name=f"{self.r.choice(W1)} {self.r.choice(W2)} {self.r.integers(10, 99)}",
@@ -50,6 +68,8 @@ class Gen:
                  fixed=self.chance(.15), n=int(self.r.integers(100, 900)))
         self.vendors.append(v)
         v["account"] = self.account(v, registered, registered + self.days(0, 3) if kyc else None)
+        for ch in ("PHONE", "EMAIL"):
+            self.contact(v, ch, registered, registered + self.days(0, 3) if kyc else None)
         return v
 
     def amount(self, v, t):
@@ -75,7 +95,7 @@ class Gen:
         i = dict(k=len(self.inv), invoice_number=number, vendor=v["k"], po=po["k"] if po else None,
                  quantity=int(q), unit_price=round(price, 2), amount=round(int(q) * round(price, 2), 2),
                  invoice_date=date, due_date=date + pd.Timedelta(days=30), received_at=t,
-                 requested_at=t + self.days(.2, 8), acct=acct, scenario=scenario, fraud=fraud, case=case)
+                 requested_at=self.request_time(v, t, fraud), acct=acct, scenario=scenario, fraud=fraud, case=case)
         self.inv.append(i)
         return i
 
@@ -115,8 +135,28 @@ class Gen:
     def pick(self, n, pool):
         return [pool[i] for i in self.r.choice(len(pool), n, replace=False)]
 
-    def fraud(self, old, normal):
-        case = 0
+    def slow_rise(self, vendors, case):
+        """Creep up a vendor's real invoices AND their POs, so each step looks small and matches its PO."""
+        for v in vendors:
+            case += 1
+            mine = sorted((i for i in self.inv if i["vendor"] == v["k"] and i["scenario"] == "normal"),
+                          key=lambda i: i["received_at"])
+            n, rate = int(self.r.integers(8, 13)), self.r.uniform(.08, .14)
+            start = int(self.r.integers(6, len(mine) - n + 1))
+            for step, i in enumerate(mine[start:start + n], 1):
+                p = self.pos[i["po"]]
+                price = round(p["unit_price"] * min((1 + rate) ** step, 3.5), 2)
+                amount = round(p["quantity"] * price, 2)
+                p.update(unit_price=price, approved_amount=amount)
+                i.update(unit_price=price, amount=amount, scenario="slow_rise", fraud="slow_inflation", case=case,
+                         requested_at=self.request_time(v, i["received_at"], "slow_inflation"))
+        return case
+
+    def fraud(self, old):
+        steady = [v for v in old if not v["fixed"] and v["growth"] == 0
+                  and sum(i["vendor"] == v["k"] and i["scenario"] == "normal" for i in self.inv) >= 20]
+        case = self.slow_rise(self.pick(10, steady), 0)
+        normal = [i for i in self.inv if not i["fraud"]]
         for o in self.pick(65, [i for i in normal if i["received_at"] < END - pd.Timedelta(days=60)]):  # duplicate
             case += 1
             v, num = self.vendors[o["vendor"]], o["invoice_number"]
@@ -133,6 +173,9 @@ class Gen:
             verified = t + self.days(.1, .8) if self.chance(.15) else None   # reviewer was socially engineered
             a = self.account(v, t, verified)
             a["evil"] = True
+            if self.chance(.65):                             # attacker also takes over the vendor's contacts
+                for ch in ["EMAIL"] + (["PHONE"] if self.chance(.3) else []):
+                    self.contact(v, ch, max(t - self.days(0, 5), v["registered_at"]), verified)
             for _ in range(self.r.integers(1, 4)):
                 t += self.days(1, 6)
                 p = self.po(v, t, self.amount(v, t))
@@ -189,9 +232,14 @@ class Gen:
         for v in self.pick(30, old):                         # honest bank changes; some never verified
             t = self.when()
             self.account(v, t, t + self.days(.2, 4) if self.chance(.8) else None)
+            if self.chance(.2):                              # honest office move: bank AND contact change
+                self.contact(v, self.r.choice(["EMAIL", "PHONE"]), t - self.days(0, 5), t + self.days(.2, 4))
+        for v in self.pick(40, old):                         # honest contact changes on their own
+            t = self.when()
+            self.contact(v, self.r.choice(["EMAIL", "PHONE"]), t, t + self.days(.2, 6) if self.chance(.8) else None)
         for v in list(self.vendors):
             self.normal_history(v)
-        self.fraud(old, list(self.inv))
+        self.fraud(old)
 
 
 def stamp(df, by, prefix, name):
@@ -212,12 +260,14 @@ def main():
     ven, vid = stamp(pd.DataFrame(g.vendors), "registered_at", "V", "vendor_id")
     acc = pd.DataFrame([{**x, "k": i} for i, x in enumerate(g.accounts)])
     acc, _ = stamp(acc, "added_at", "A", "account_id")
+    con = pd.DataFrame([{**x, "k": i} for i, x in enumerate(g.contacts)])
+    con, _ = stamp(con, "added_at", "C", "contact_id")
     pos, pid = stamp(pd.DataFrame(g.pos), "order_date", "PO", "po_id")
     for i in g.inv:
         d = i["acct"] or g.account_at(g.vendors[i["vendor"]], i["requested_at"])
         i["destination_account"], i["destination_ifsc"] = d["account_number"], d["ifsc"]
     inv, _ = stamp(pd.DataFrame(g.inv), "received_at", "I", "invoice_id")
-    for d in (acc, pos, inv):
+    for d in (acc, con, pos, inv):
         d["vendor_id"] = d["vendor"].map(vid)
     inv["po_id"] = inv["po"].map(pid)
     pay, _ = stamp(inv.copy(), "requested_at", "P", "payment_id")
@@ -227,6 +277,7 @@ def main():
         df[cols].to_csv(a.out / f"{name}.csv", index=False, date_format=None)
     save(ven, "vendors", ["vendor_id", "vendor_name", "category", "registered_at", "kyc_verified"])
     save(acc, "vendor_bank_accounts", ["account_id", "vendor_id", "account_number", "ifsc", "added_at", "verified_at"])
+    save(con, "vendor_contacts", ["contact_id", "vendor_id", "channel", "value", "added_at", "verified_at"])
     save(pos, "purchase_orders", ["po_id", "vendor_id", "item", "quantity", "unit_price", "approved_amount", "order_date"])
     save(inv, "invoices", ["invoice_id", "invoice_number", "vendor_id", "po_id", "quantity", "unit_price", "amount",
                            "invoice_date", "due_date", "received_at"])
