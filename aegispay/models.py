@@ -21,6 +21,8 @@ from .features import MEANING
 
 FEATURES = list(MEANING)
 ANOMALY = "anomaly_score"
+# The forest must not call a vendor strange just for being new, or for being a frequent supplier.
+FOREST_FACTS = [f for f in FEATURES if f not in ("history_count", "vendor_age_days")]
 MODEL_DIR = Path(__file__).parents[1] / "models"
 
 # The estimated risk may only move in the sensible direction for these facts. Without this, a model can
@@ -30,6 +32,9 @@ DIRECTION = {
                      "split_suspect", "bank_unknown", "bank_unverified", "bank_shared", "contact_changed_near_bank", "paid_vs_invoiced",
                      "amount_vs_recent", "amount_vs_old", "odd_hour"], 1),
     "vendor_kyc": -1, "trusted_channels": -1,
+    # SHAP showed the first model treating a long payment history as a sign of fraud, a side effect of where the
+    # synthetic fraud was planted. A longer relationship must never count against a vendor.
+    "history_count": -1, "vendor_age_days": -1,
 }
 
 
@@ -45,16 +50,16 @@ class FraudModel:
                                            monotone_constraints={c: DIRECTION.get(c, 0) for c in self.columns}) | params)
 
     def fit(self, x, y):
-        x = x[FEATURES]
-        self.middle = x.median().fillna(0)                 # the forest cannot read blanks; XGBoost can
-        self.forest.fit(x.fillna(self.middle))
-        self.normal = np.sort(-self.forest.score_samples(x.fillna(self.middle)))
+        self.middle = x[FOREST_FACTS].median().fillna(0)   # the forest cannot read blanks; XGBoost can
+        seen = x[FOREST_FACTS].fillna(self.middle)
+        self.forest.fit(seen)
+        self.normal = np.sort(-self.forest.score_samples(seen))
         self.booster.fit(self.inputs(x), y)
         return self
 
     def anomaly(self, x):
         """0-100: the share of training payments that were less unusual than this one."""
-        raw = -self.forest.score_samples(x[FEATURES].fillna(self.middle))
+        raw = -self.forest.score_samples(x[FOREST_FACTS].fillna(self.middle))
         return 100 * np.searchsorted(self.normal, raw) / len(self.normal)
 
     def inputs(self, x):

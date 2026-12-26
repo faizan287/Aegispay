@@ -1,27 +1,8 @@
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
-import pytest
 
-from aegispay.features import MEANING, build, load
+from aegispay.features import MEANING
 from aegispay.models import DIRECTION, FEATURES, FraudModel, load_model, split_by_time
-
-DATA = Path(__file__).parents[1] / "data/generated"
-
-
-@pytest.fixture(scope="module")
-def data():
-    t = load(DATA)
-    x = build(t, vendors=list(t["vendors"].vendor_id.iloc[::5]))
-    when = t["payments"].set_index("payment_id").requested_at.loc[x.index]
-    return x, when, pd.read_csv(DATA / "ground_truth.csv", index_col=0).loc[x.index]
-
-
-@pytest.fixture(scope="module")
-def model(data):
-    x, _, truth = data
-    return FraudModel(n_estimators=80).fit(x, truth.is_fraud)
 
 
 def test_models_only_see_the_facts(model):
