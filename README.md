@@ -4,7 +4,7 @@ AI-powered adaptive payment firewall for detecting suspicious payments and invoi
 College mini project, CSE (Data Science), Acharya Institute of Technology.
 
 ## Status
-Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history) PostgreSQL schema, column mapping for other companies' CSV files, feature extraction (32 facts per payment), and rule-based detection. Machine learning, scoring, API and website are not built yet.
+Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history) PostgreSQL schema, column mapping for other companies' CSV files, feature extraction (32 facts per payment), rule-based detection, and two ML models (Isolation Forest and XGBoost). Risk scoring, API and website are not built yet.
 
 ## Run
 Needs Python 3 and PostgreSQL 13+.
@@ -37,6 +37,15 @@ python data/evaluate_rules.py dev     # January to August, used to choose the li
 python data/evaluate_rules.py test    # September to December, for the final number only
 ```
 The rules, their points and their limits are in `aegispay/rules.py`.
+
+## Train and test the models
+```bash
+python -m aegispay.train                  # trains on January to August, saves to models/
+python data/evaluate_models.py validate   # July and August, used to make choices
+python data/evaluate_models.py test       # September to December, for the final number only
+python data/evaluate_new_fraud.py         # fraud types the models never saw in training
+```
+Accuracy is measured on synthetic data only.
 
 ## Data
 - `data/generated/`: synthetic, about 21,000 payments, used for training and for measuring accuracy.

@@ -2,4 +2,6 @@ pandas
 numpy
 scipy
 rapidfuzz
+scikit-learn
+xgboost
 pytest
