@@ -25,7 +25,7 @@ def model(data):
 
 
 def test_models_only_see_the_facts(model):
-    assert FEATURES == list(MEANING) and model.columns == FEATURES + ["anomaly_score"]
+    assert FEATURES == list(MEANING) and model.columns == FEATURES
     assert not set(model.columns) & {"is_fraud", "fraud_type", "scenario", "case_id"}
 
 
@@ -48,7 +48,7 @@ def test_worse_evidence_never_lowers_the_risk(data, model):
     x = data[0].dropna().head(200)
     base = model.booster.predict_proba(model.inputs(x))[:, 1]
     for fact, sign in DIRECTION.items():
-        worse = model.inputs(x)                           # the anomaly score is kept as it was
+        worse = model.inputs(x).copy()
         worse[fact] += sign * (1 if x[fact].max() <= 2 else 50)
         assert (model.booster.predict_proba(worse)[:, 1] >= base - 1e-6).all(), fact
 

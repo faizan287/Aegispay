@@ -1,8 +1,10 @@
 """The two machine-learning models.
 
 1. Isolation Forest asks "is this payment unusual?". It never sees the fraud labels.
-2. XGBoost asks "does this look like past fraud?". It learns from labels and also gets the
-   Isolation Forest score as one more fact.
+2. XGBoost asks "does this look like past fraud?". It learns from labels.
+
+They stay separate. We tested feeding the forest score into XGBoost (use_anomaly=True): it caught no more
+fraud, and it hid the forest's own strength, noticing kinds of fraud that were never in the training data.
 
 The answer is an ESTIMATED fraud probability. It is evidence for the risk engine, not proof of fraud.
 """
@@ -32,7 +34,7 @@ DIRECTION = {
 
 
 class FraudModel:
-    def __init__(self, seed=42, use_anomaly=True, **params):
+    def __init__(self, seed=42, use_anomaly=False, **params):
         self.use_anomaly = use_anomaly
         self.forest = IsolationForest(n_estimators=200, random_state=seed, n_jobs=-1)
         self.columns = FEATURES + [ANOMALY] * use_anomaly

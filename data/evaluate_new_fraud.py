@@ -15,7 +15,7 @@ v, types = s["validate"], truth.fraud_type
 rows = {}
 for t in sorted(set(types) - {"none"}):
     learn = s["train"][types[s["train"]] != t]
-    a, b = FraudModel().fit(x.loc[learn], y[learn]), FraudModel(use_anomaly=False).fit(x.loc[learn], y[learn])
+    a, b = FraudModel(use_anomaly=True).fit(x.loc[learn], y[learn]), FraudModel().fit(x.loc[learn], y[learn])
     hidden, honest = (types[v] == t).to_numpy(), (y[v] == 0).to_numpy()
     caught = lambda q: (q[hidden] > np.quantile(q[honest], .95)).mean()
     rows[t] = {"cases": hidden.sum(), "Isolation Forest": caught(a.anomaly(x.loc[v])),

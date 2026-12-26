@@ -22,8 +22,8 @@ rules_stop = (r.minimum.notna() | (r.rule_points >= 30)).to_numpy()
 budget = rules_stop[~bad].mean()
 print(f"{part}: learned from {len(learn)} payments ({y[learn].sum()} fraud), checked on {len(check)} ({bad.sum()} fraud)")
 
-full = FraudModel().fit(x.loc[learn], y[learn])
-plain = FraudModel(use_anomaly=False).fit(x.loc[learn], y[learn])
+full = FraudModel(use_anomaly=True).fit(x.loc[learn], y[learn])
+plain = FraudModel().fit(x.loc[learn], y[learn])
 p = full.probability(x.loc[check])
 scores = {"Isolation Forest": full.anomaly(x.loc[check]), "XGBoost without forest": plain.probability(x.loc[check]), "XGBoost + forest": p}
 types, out = truth.fraud_type[check].to_numpy(), {}
