@@ -4,7 +4,7 @@ AI-powered adaptive payment firewall for detecting suspicious payments and invoi
 College mini project, CSE (Data Science), Acharya Institute of Technology.
 
 ## Status
-Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history), PostgreSQL schema, column mapping for other companies' CSV files, feature extraction (34 facts per payment), rule-based detection, two ML models (Isolation Forest and XGBoost), the 0-100 risk score with Approve, Hold and Block, explanations, What-If, policy replay, the trusted-channel check and poison-safe learning. The API and website are not built yet.
+Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history), PostgreSQL schema, column mapping for other companies' CSV files, feature extraction (34 facts per payment), rule-based detection, two ML models (Isolation Forest and XGBoost), the 0-100 risk score with Approve, Hold and Block, explanations, What-If, policy replay, the trusted-channel check, poison-safe learning, and the backend (REST API, payment firewall, human review, audit log). The website is not built yet.
 
 ## Run
 Needs Python 3 and PostgreSQL 13+.
@@ -13,9 +13,6 @@ Needs Python 3 and PostgreSQL 13+.
 pip install -r requirements.txt
 python data/generate.py          # writes data/generated/*.csv
 python data/check.py             # crude difficulty check
-createdb aegispay
-psql -d aegispay -f db/schema.sql
-psql -d aegispay -f db/load.sql
 ```
 
 ## Use another company's file
@@ -53,6 +50,25 @@ Accuracy is measured on synthetic data only.
 ## Explain a decision
 ```bash
 python -m aegispay.explain P21610
+```
+
+## Start the backend
+You need PostgreSQL 13 or newer and an empty database. Do the dataset, feature and training steps above first.
+```bash
+createdb aegispay
+export DATABASE_URL=postgresql://localhost/aegispay
+python -m backend.seed
+uvicorn backend.api:app
+```
+`backend.seed` prints the two logins (`admin` and `reviewer`) once. Set `AEGIS_ADMIN_PASSWORD` and `AEGIS_REVIEWER_PASSWORD`
+first to choose your own. On Windows use `set` instead of `export`. Every API call is listed at http://localhost:8000/docs.
+
+No real money moves: "RELEASED" is only a status in the database.
+
+Backend tests need a second database that may be wiped:
+```bash
+createdb aegis_test
+AEGIS_TEST_DB=postgresql://localhost/aegis_test python -m pytest
 ```
 
 ## Try a policy on past payments

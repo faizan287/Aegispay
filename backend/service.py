@@ -1,0 +1,364 @@
+"""What the backend does, without any web code. Every function takes an open cursor; the caller owns the
+transaction, so a decision, its status and its audit entry are saved together or not at all."""
+import hashlib
+import math
+import secrets
+from datetime import datetime
+
+import pandas as pd
+from psycopg.types.json import Jsonb
+
+from aegispay import channels, replay, whatif
+from aegispay.explain import explain
+from aegispay.features import MEANING, build
+from aegispay.risk import POLICY, assess
+
+STATUS = {"APPROVE": "RELEASED", "HOLD": "HELD", "BLOCK": "BLOCKED"}
+
+
+class Refused(Exception):
+    """The request is understood but not allowed. code is the HTTP status."""
+    def __init__(self, message, code=409):
+        super().__init__(message)
+        self.code = code
+
+
+# ---------- small helpers ----------
+def rows(cur, sql, *args):
+    cur.execute(sql, args)
+    names = [c.name for c in cur.description]
+    return [dict(zip(names, r)) for r in cur.fetchall()]
+
+
+def one(cur, sql, *args):
+    found = rows(cur, sql, *args)
+    return found[0] if found else None
+
+
+def clean(x):
+    """JSON has no NaN: unknown becomes null."""
+    if isinstance(x, dict):
+        return {k: clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [clean(v) for v in x]
+    if isinstance(x, float) and not math.isfinite(x):
+        return None
+    return x.item() if hasattr(x, "item") else x
+
+
+def facts_from_json(j):
+    return {k: math.nan if j.get(k) is None else float(j[k]) for k in MEANING}
+
+
+def audit(cur, event, actor, details, payment_id=None):
+    cur.execute("INSERT INTO audit_log (payment_id, event, actor, details) VALUES (%s, %s, %s, %s)",
+                (payment_id, event, actor, Jsonb(clean(details))))
+
+
+# ---------- users ----------
+def hash_password(password, salt=None):
+    salt = salt or secrets.token_bytes(16)
+    return salt.hex() + ":" + hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1).hex()
+
+
+def password_ok(password, stored):
+    return secrets.compare_digest(hash_password(password, bytes.fromhex(stored.split(":")[0])), stored)
+
+
+NOBODY = hash_password(secrets.token_hex(8))               # so an unknown name takes as long as a wrong password
+
+
+def login(cur, username, password):
+    u = one(cur, "SELECT * FROM users WHERE username = %s", username)
+    if not password_ok(password, u["password_hash"] if u else NOBODY) or not u:
+        raise Refused("Wrong username or password.", 401)
+    token = secrets.token_urlsafe(32)
+    cur.execute("DELETE FROM sessions WHERE expires_at < now()")
+    cur.execute("INSERT INTO sessions VALUES (%s, %s, now() + interval '8 hours')", (hashlib.sha256(token.encode()).hexdigest(), u["user_id"]))
+    return token, {k: u[k] for k in ("user_id", "username", "role")}
+
+
+def user_of(cur, token):
+    u = one(cur, "SELECT u.user_id, u.username, u.role FROM sessions s JOIN users u USING (user_id) WHERE token_hash = %s AND expires_at > now()",
+            hashlib.sha256(token.encode()).hexdigest())
+    if not u:
+        raise Refused("Please log in.", 401)
+    return u
+
+
+def logout(cur, token):
+    cur.execute("DELETE FROM sessions WHERE token_hash = %s", (hashlib.sha256(token.encode()).hexdigest(),))
+
+
+# ---------- policy ----------
+def policy(cur):
+    p = one(cur, "SELECT * FROM policies ORDER BY policy_id DESC LIMIT 1")
+    return p["policy_id"], POLICY | p["settings"]
+
+
+def check_policy(change):
+    if unknown := set(change) - set(POLICY):
+        raise Refused(f"Unknown policy settings: {', '.join(sorted(unknown))}", 422)
+    new = POLICY | change
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v <= 0 for v in change.values()):
+        raise Refused("Policy settings must be positive numbers.", 422)
+    if not new["hold_from"] < new["block_above"] < 100:
+        raise Refused("HOLD must start below BLOCK, and BLOCK below 100.", 422)
+    if new["fraud_hold"] > 1 or new["unusual_hold"] > 100:
+        raise Refused("fraud_hold is a share up to 1 and unusual_hold a percentage up to 100.", 422)
+
+
+def change_policy(cur, user, change, reason):
+    if user["role"] != "ADMIN":
+        raise Refused("Only an admin can change the policy.", 403)
+    _, old = policy(cur)
+    new = old | change
+    check_policy(new)
+    changed = {k: [old[k], new[k]] for k in new if old[k] != new[k]}
+    if not changed:
+        raise Refused("Nothing would change.", 422)
+    pid = one(cur, "INSERT INTO policies (settings, created_by) VALUES (%s, %s) RETURNING policy_id", Jsonb(new), user["user_id"])["policy_id"]
+    audit(cur, "POLICY_CHANGED", user["username"], {"policy_id": pid, "changed": changed, "reason": reason})
+    return pid, new
+
+
+# ---------- assessing ----------
+KINDS = {"amount": float, "quantity": float, "unit_price": float, "approved_amount": float}
+
+
+def frame(cur, sql, *args):
+    cur.execute(sql, args)
+    df = pd.DataFrame(cur.fetchall(), columns=[c.name for c in cur.description])
+    for c in df:
+        if c in KINDS:
+            df[c] = df[c].astype(float)
+        elif c.endswith(("_at", "_date")):
+            df[c] = pd.to_datetime(df[c]).astype("datetime64[us]")
+    return df
+
+
+def vendor_tables(cur, vendor_id):
+    """Everything known about one vendor, in the shape features.build() expects."""
+    t = {
+        "vendors": frame(cur, "SELECT * FROM vendors WHERE vendor_id = %s", vendor_id),
+        "invoices": frame(cur, "SELECT * FROM invoices WHERE vendor_id = %s ORDER BY received_at, invoice_id", vendor_id),
+        "payments": frame(cur, """SELECT p.payment_id, p.invoice_id, p.amount, p.destination_account, p.destination_ifsc, p.requested_at, p.status
+                                  FROM payments p JOIN invoices i USING (invoice_id) WHERE i.vendor_id = %s""", vendor_id),
+        "purchase_orders": frame(cur, """SELECT * FROM purchase_orders WHERE vendor_id = %s
+                                         OR po_id IN (SELECT po_id FROM invoices WHERE vendor_id = %s)""", vendor_id, vendor_id),
+        "vendor_bank_accounts": frame(cur, """SELECT * FROM vendor_bank_accounts WHERE vendor_id = %s OR account_number IN
+                                         (SELECT destination_account FROM payments JOIN invoices USING (invoice_id) WHERE vendor_id = %s)""", vendor_id, vendor_id),
+        "vendor_contacts": frame(cur, "SELECT * FROM vendor_contacts WHERE vendor_id = %s", vendor_id),
+    }
+    return t
+
+
+def assess_payment(cur, payment_id, model, version, actor):
+    """Score a payment, save the result, set its status and write the audit entry."""
+    vendor = one(cur, "SELECT vendor_id FROM payments JOIN invoices USING (invoice_id) WHERE payment_id = %s", payment_id)["vendor_id"]
+    policy_id, settings = policy(cur)
+    row = build(vendor_tables(cur, vendor), settings["approval_limit"], [vendor]).loc[[payment_id]]
+    prob = odd = None
+    if model:
+        prob, odd = float(model.probability(row)[0]), float(model.anomaly(row)[0])
+    a = assess(row.iloc[0].to_dict(), prob, odd, settings)
+    save(cur, payment_id, policy_id, version if model else None, row, a, prob, odd, explain(row, model, a, probability=prob, anomaly=odd), actor)
+    return a
+
+
+def save(cur, payment_id, policy_id, version, row, a, prob, odd, why, actor):
+    aid = one(cur, """INSERT INTO risk_assessments (payment_id, policy_id, model_version, risk_score, decision, rule_points, fraud_points,
+                unusual_points, fraud_probability, anomaly_score, low_confidence, facts, explanation)
+              VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING assessment_id""",
+              payment_id, policy_id, version, a.score, a.decision, a.rule_points, a.fraud_points, a.unusual_points, prob, odd,
+              a.low_confidence, Jsonb(clean(row.iloc[0].to_dict())), Jsonb(clean(why)))["assessment_id"]
+    cur.executemany("INSERT INTO risk_factors (assessment_id, rule, points, minimum_decision, reason) VALUES (%s,%s,%s,%s,%s)",
+                    [(aid, f.rule, f.points, f.minimum, f.reason) for f in a.findings])
+    cur.execute("UPDATE payments SET status = %s WHERE payment_id = %s", (STATUS[a.decision], payment_id))
+    audit(cur, "ASSESSED", actor, {"score": a.score, "decision": a.decision, "reasons": [f.reason for f in a.findings],
+                                   "policy_id": policy_id, "model_version": version}, payment_id)
+
+
+def submit(cur, user, p, model, version, now=None):
+    """A new invoice and its payment request. p: a dict of the form fields."""
+    if not one(cur, "SELECT 1 AS x FROM vendors WHERE vendor_id = %s", p["vendor_id"]):
+        raise Refused("Unknown vendor.", 422)
+    if p.get("po_id") and not one(cur, "SELECT 1 AS x FROM purchase_orders WHERE po_id = %s", p["po_id"]):
+        raise Refused("This purchase order does not exist.", 422)
+    cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (p["vendor_id"],))    # two copies sent at once must see each other
+    now = now or datetime.now()
+    n = one(cur, "SELECT nextval('new_ids') AS n")["n"]
+    cur.execute("INSERT INTO invoices VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (f"I{n}", p["invoice_number"], p["vendor_id"], p.get("po_id"), p["quantity"], p["unit_price"], p["invoice_amount"],
+                 p["invoice_date"], p["due_date"], now))
+    cur.execute("INSERT INTO payments VALUES (%s,%s,%s,%s,%s,%s,'PENDING',%s)",
+                (f"P{n}", f"I{n}", p["payment_amount"], p["destination_account"], p["destination_ifsc"], now, user["user_id"]))
+    audit(cur, "SUBMITTED", user["username"], {k: str(v) for k, v in p.items() if v is not None}, f"P{n}")
+    assess_payment(cur, f"P{n}", model, version, "AegisPay")
+    return f"P{n}"
+
+
+# ---------- looking at a payment ----------
+LATEST = """LEFT JOIN LATERAL (SELECT * FROM risk_assessments r WHERE r.payment_id = p.payment_id ORDER BY assessment_id DESC LIMIT 1) a ON TRUE"""
+
+
+def payment(cur, payment_id, lock=False):
+    p = one(cur, f"""SELECT p.*, i.invoice_number, i.vendor_id, i.po_id, i.quantity, i.unit_price, i.amount AS invoice_amount, i.invoice_date,
+                            i.due_date, i.received_at, v.vendor_name, v.category, v.registered_at, v.kyc_verified, u.username AS submitted_by_name
+                     FROM payments p JOIN invoices i USING (invoice_id) JOIN vendors v USING (vendor_id) LEFT JOIN users u ON u.user_id = p.submitted_by
+                     WHERE payment_id = %s {'FOR UPDATE OF p' if lock else ''}""", payment_id)
+    if not p:
+        raise Refused("Payment not found.", 404)
+    return p
+
+
+def latest(cur, payment_id):
+    a = one(cur, "SELECT * FROM risk_assessments WHERE payment_id = %s ORDER BY assessment_id DESC LIMIT 1", payment_id)
+    if not a:
+        raise Refused("This payment was made before AegisPay was installed, so it was never assessed.")
+    return a
+
+
+def contacts(cur, p):
+    bank = one(cur, "SELECT added_at FROM vendor_bank_accounts WHERE vendor_id = %s AND account_number = %s AND added_at <= %s ORDER BY added_at DESC LIMIT 1",
+               p["vendor_id"], p["destination_account"], p["requested_at"])
+    first = one(cur, "SELECT min(added_at) AS t FROM vendor_bank_accounts WHERE vendor_id = %s", p["vendor_id"])["t"]
+    changed = bank["added_at"] if bank and bank["added_at"] != first else None if bank else p["requested_at"]
+    c = frame(cur, "SELECT * FROM vendor_contacts WHERE vendor_id = %s", p["vendor_id"])
+    return channels.review(c, p["vendor_id"], p["requested_at"], changed)
+
+
+def details(cur, payment_id):
+    p = payment(cur, payment_id)
+    a = one(cur, "SELECT * FROM risk_assessments WHERE payment_id = %s ORDER BY assessment_id DESC LIMIT 1", payment_id)
+    out = {"payment": p, "assessment": a, "contacts": contacts(cur, p).to_dict("records"),
+           "purchase_order": one(cur, "SELECT * FROM purchase_orders WHERE po_id = %s", p["po_id"]),
+           "history": rows(cur, """SELECT p.payment_id, p.amount, p.requested_at, p.status FROM payments p JOIN invoices i USING (invoice_id)
+                                   WHERE vendor_id = %s AND requested_at <= %s ORDER BY requested_at DESC LIMIT 30""", p["vendor_id"], p["requested_at"]),
+           "bank_accounts": rows(cur, "SELECT * FROM vendor_bank_accounts WHERE vendor_id = %s AND added_at <= %s ORDER BY added_at", p["vendor_id"], p["requested_at"]),
+           "audit": rows(cur, "SELECT * FROM audit_log WHERE payment_id = %s ORDER BY audit_id", payment_id)}
+    if a:
+        facts = facts_from_json(a["facts"])
+        useful = whatif.relevant(facts)
+        out["factors"] = rows(cur, "SELECT rule, points, minimum_decision, reason FROM risk_factors WHERE assessment_id = %s ORDER BY factor_id", a["assessment_id"])
+        out["checks"] = [{"id": c, "label": label, "needs_contact": needs, "relevant": c in useful} for c, (label, _, needs) in whatif.CHECKS.items()]
+        out["reviews"] = rows(cur, "SELECT r.*, u.username FROM reviews r JOIN users u ON u.user_id = r.reviewer_id WHERE assessment_id = %s ORDER BY review_id", a["assessment_id"])
+    return out
+
+
+# ---------- What-If and replay ----------
+def safe_contact(cur, p, contact_id):
+    try:
+        return channels.confirm(contacts(cur, p), contact_id)
+    except channels.UnsafeChannel as e:
+        raise Refused(str(e)) from e
+
+
+def what_if(cur, user, payment_id, model, checks, change, contact_id):
+    p, a = payment(cur, payment_id), latest(cur, payment_id)
+    settings = POLICY | one(cur, "SELECT settings FROM policies WHERE policy_id = %s", a["policy_id"])["settings"]
+    check_policy(settings | change)
+    facts = facts_from_json(a["facts"])
+    limit_facts = None
+    if change.get("approval_limit", settings["approval_limit"]) != settings["approval_limit"]:
+        x = pd.DataFrame([facts], index=[payment_id])
+        limit_facts = replay.with_limit(x, vendor_tables(cur, p["vendor_id"]), change["approval_limit"]).iloc[0].to_dict()
+    contact = safe_contact(cur, p, contact_id) if "bank_confirmed" in checks else None
+    try:
+        before, after, diff = whatif.simulate(facts, model if a["model_version"] else None, checks, change, settings, contact, limit_facts)
+    except ValueError as e:
+        raise Refused(str(e), 422) from e
+    cur.execute("INSERT INTO simulations (assessment_id, user_id, changed_conditions, simulated_score, simulated_decision) VALUES (%s,%s,%s,%s,%s)",
+                (a["assessment_id"], user["user_id"], Jsonb({"checks": checks, "policy": change, "contact_id": contact_id}), after["score"], after["decision"]))
+    return {"before": before, "after": after, "diff": diff}
+
+
+def replay_policy(cur, model, change):
+    """Replays every payment AegisPay has assessed. Fraud numbers appear only for payments whose outcome is known."""
+    _, now = policy(cur)
+    check_policy(now | change)
+    got = rows(cur, """SELECT DISTINCT ON (a.payment_id) a.payment_id, a.facts, i.vendor_id, k.is_fraud FROM risk_assessments a
+                       JOIN payments p USING (payment_id) JOIN invoices i USING (invoice_id) LEFT JOIN known_outcomes k USING (payment_id)
+                       ORDER BY a.payment_id, a.assessment_id DESC""")
+    if not got:
+        raise Refused("There are no assessed payments to replay yet.")
+    ids = [r["payment_id"] for r in got]
+    x = pd.DataFrame([facts_from_json(r["facts"]) for r in got], index=ids)
+    known = pd.Series([r["is_fraud"] for r in got], ids)
+    tables = None
+    if (now | change)["approval_limit"] != now["approval_limit"]:
+        who = list({r["vendor_id"] for r in got})
+        tables = {"invoices": frame(cur, "SELECT * FROM invoices WHERE vendor_id = ANY(%s) ORDER BY received_at, invoice_id", who),
+                  "payments": frame(cur, "SELECT p.payment_id, p.invoice_id, p.amount, p.requested_at FROM payments p JOIN invoices USING (invoice_id) WHERE vendor_id = ANY(%s)", who)}
+        x = replay.with_limit(x, tables, now["approval_limit"])
+    out = replay.replay(x, model, change, tables, known.astype(int) if known.notna().all() else None, now)
+    return out | {"stricter": out["stricter"][:200], "looser": out["looser"][:200], "outcomes_known": bool(known.notna().all())}
+
+
+# ---------- human review ----------
+def review(cur, user, payment_id, decision, comments, checks, contact_id):
+    p = payment(cur, payment_id, lock=True)
+    if p["status"] not in ("HELD", "BLOCKED"):
+        raise Refused(f"This payment is {p['status'].lower()}, so there is nothing to review.")
+    if p["submitted_by"] == user["user_id"]:
+        raise Refused("You submitted this payment, so someone else must review it.", 403)
+    a = latest(cur, payment_id)
+    if unknown := set(checks) - set(whatif.CHECKS):
+        raise Refused(f"Unknown checks: {sorted(unknown)}", 422)
+    contact = None
+    if decision == "APPROVE":
+        if p["status"] == "BLOCKED" and user["role"] != "ADMIN":
+            raise Refused("Only an admin can release a blocked payment.", 403)
+        if "bank_confirmed" in whatif.relevant(facts_from_json(a["facts"])):
+            if "bank_confirmed" not in checks or not contact_id:
+                raise Refused("The bank account is in doubt. Confirm it with the vendor through a safe contact before releasing this payment.")
+        if "bank_confirmed" in checks:
+            contact = safe_contact(cur, p, contact_id)
+    cur.execute("INSERT INTO reviews (assessment_id, reviewer_id, decision, checks_done, contact_id, comments) VALUES (%s,%s,%s,%s,%s,%s)",
+                (a["assessment_id"], user["user_id"], decision, Jsonb(checks), contact["contact_id"] if contact else None, comments))
+    cur.execute("UPDATE payments SET status = %s WHERE payment_id = %s", ("RELEASED" if decision == "APPROVE" else "REJECTED", payment_id))
+    if contact:                                           # the next payment to this account need not start from zero
+        cur.execute("""UPDATE vendor_bank_accounts SET verified_at = now() WHERE vendor_id = %s AND account_number = %s AND verified_at IS NULL""",
+                    (p["vendor_id"], p["destination_account"]))
+    audit(cur, "REVIEWED", user["username"], {"decision": decision, "was": p["status"], "checks": checks, "comments": comments,
+                                              "contact_used": f"{contact['channel']} {contact['value']}" if contact else None}, payment_id)
+
+
+# ---------- lists ----------
+def dashboard(cur):
+    n = one(cur, f"""SELECT count(*) AS assessed, count(*) FILTER (WHERE p.status = 'RELEASED') AS released, count(*) FILTER (WHERE p.status = 'HELD') AS held,
+                       count(*) FILTER (WHERE p.status = 'BLOCKED') AS blocked, count(*) FILTER (WHERE p.status = 'REJECTED') AS rejected,
+                       coalesce(sum(p.amount) FILTER (WHERE p.status IN ('HELD','BLOCKED')), 0) AS money_waiting,
+                       coalesce(sum(p.amount) FILTER (WHERE p.status = 'REJECTED'), 0) AS money_rejected
+                     FROM payments p WHERE NOT imported AND status <> 'PENDING'""")
+    return n | {
+        "imported": one(cur, "SELECT count(*) AS n FROM payments WHERE imported")["n"],
+        "decisions": rows(cur, "SELECT decision, count(*) AS n FROM (SELECT DISTINCT ON (payment_id) decision FROM risk_assessments ORDER BY payment_id, assessment_id DESC) d GROUP BY 1"),
+        "by_day": rows(cur, """SELECT requested_at::date AS day, a.decision, count(*) AS n FROM payments p JOIN risk_assessments a USING (payment_id)
+                               GROUP BY 1, 2 ORDER BY 1 DESC LIMIT 120"""),
+        "reasons": rows(cur, "SELECT rule, count(*) AS n FROM risk_factors WHERE minimum_decision IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 8"),
+        "urgent": listing(cur, "WAITING", "", 1, 6)["items"]}
+
+
+def listing(cur, status="", search="", page=1, size=25):
+    where, args = ["NOT p.imported"], []
+    if status == "WAITING":
+        where.append("p.status IN ('HELD','BLOCKED')")
+    elif status:
+        where.append("p.status = %s")
+        args.append(status)
+    if search:
+        where.append("(p.payment_id ILIKE %s OR i.invoice_number ILIKE %s OR v.vendor_name ILIKE %s OR v.vendor_id ILIKE %s)")
+        args += ["%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"] * 4
+    base = f"FROM payments p JOIN invoices i USING (invoice_id) JOIN vendors v USING (vendor_id) {LATEST} WHERE " + " AND ".join(where)
+    order = "a.risk_score DESC, p.requested_at DESC" if status == "WAITING" else "p.requested_at DESC"
+    return {"total": one(cur, "SELECT count(*) AS n " + base, *args)["n"], "page": page,
+            "items": rows(cur, f"""SELECT p.payment_id, p.amount, p.requested_at, p.status, i.invoice_number, v.vendor_id, v.vendor_name, a.risk_score,
+                                   a.decision, a.explanation->>'summary' AS summary {base} ORDER BY {order}, p.payment_id LIMIT %s OFFSET %s""",
+                          *args, size, (page - 1) * size)}
+
+
+def verify_audit(cur):
+    n = one(cur, "SELECT count(*) AS entries, (SELECT row_hash FROM audit_log ORDER BY audit_id DESC LIMIT 1) AS latest_hash FROM audit_log")
+    bad = [r["audit_id"] for r in rows(cur, "SELECT audit_id FROM audit_violations ORDER BY 1 LIMIT 100")]
+    return n | {"intact": not bad, "broken_entries": bad}

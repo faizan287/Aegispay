@@ -11,6 +11,7 @@ import csv
 import json
 import re
 import sys
+from io import StringIO
 from pathlib import Path
 
 import numpy as np
@@ -37,9 +38,12 @@ def read_csv(path):
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
         text = data.decode("cp1252", errors="replace")
+    return read_text(text)
+
+
+def read_text(text):
     head = text[:20000].splitlines()[0] if text.strip() else ""
     sep = max(",;\t|", key=head.count)
-    from io import StringIO
     df = pd.read_csv(StringIO(text), sep=sep, dtype=str, quoting=csv.QUOTE_MINIMAL, skipinitialspace=True)
     df.columns = [str(c).strip() for c in df.columns]
     return df

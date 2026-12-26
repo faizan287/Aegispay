@@ -82,8 +82,9 @@ def unusual_facts(model, row, top=3):
     return [f for f in drop.index if drop[f] > .003 and known[f]][:top]
 
 
-def explain(row, model, assessment, top=4):
-    """row: one payment as a one-line feature table. assessment: the result of risk.assess for it."""
+def explain(row, model, assessment, top=4, probability=None, anomaly=None):
+    """row: one payment as a one-line feature table. assessment: the result of risk.assess for it.
+    probability and anomaly save time when they are already known."""
     values = row.iloc[0]
     out = {"decision": assessment.decision, "score": assessment.score,
            "evidence": [f.reason for f in assessment.findings if not f.rule.startswith("model_")],
@@ -92,10 +93,10 @@ def explain(row, model, assessment, top=4):
         pushes, base = fraud_pushes(model, row)
         push = pushes.iloc[0].sort_values(key=np.abs, ascending=False)
         out["fraud"] = {
-            "probability": float(model.probability(row)[0]), "base": float(base[0]),
+            "probability": float(model.probability(row)[0]) if probability is None else probability, "base": float(base[0]),
             "raises": [say(f, values[f], v) for f, v in push.items() if v >= .1][:top],
             "lowers": [say(f, values[f], v) for f, v in push.items() if v <= -.1][:top]}
-        odd = float(model.anomaly(row)[0])
+        odd = float(model.anomaly(row)[0]) if anomaly is None else anomaly
         out["unusual"] = {"score": odd, "because": [sentence(f, values[f]) for f in unusual_facts(model, row)] if odd >= 90 else []}
     out["summary"] = summarise(out)
     return out
