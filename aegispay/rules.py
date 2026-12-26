@@ -20,7 +20,7 @@ POLICY = {
     "po_serious_pct": 25,
     "amount_high": 3,             # times the vendor's normal amount
     "amount_very_high": 6,
-    "slow_rise": 2,               # times the normal amount of over 90 days ago
+    "slow_rise": 1.7,             # recent payments, times the trusted normal (see baseline.py)
     "busy_week": 3,               # times the vendor's normal week
     "new_vendor_payments": 3,     # fewer earlier payments than this = new vendor
     "new_vendor_large_share": 0.5,  # of the approval limit
@@ -93,13 +93,13 @@ def bank_account(f, p):
 
 
 def amount(f, p):
-    now, old = f["amount_vs_recent"], f["amount_vs_old"]
+    now, drift = f["amount_vs_recent"], f["drift_vs_trusted"]
     if now > p["amount_very_high"]:
         return Finding("amount_very_high", 25, f"Amount is {now:.1f} times this vendor's normal payment", "HOLD")
     if now > p["amount_high"]:
         return Finding("amount_high", 15, f"Amount is {now:.1f} times this vendor's normal payment")
-    if old > p["slow_rise"]:
-        return Finding("slow_rise", 20, f"Payments have crept up: this is {old:.1f} times the normal amount of over 90 days ago")
+    if drift > p["slow_rise"]:
+        return Finding("slow_rise", 25, f"Payments have crept up: recent ones are {drift:.1f} times this vendor's trusted normal", "HOLD")
 
 
 def paid_amount(f, p):

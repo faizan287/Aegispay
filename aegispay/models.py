@@ -9,6 +9,7 @@ fraud, and it hid the forest's own strength, noticing kinds of fraud that were n
 The answer is an ESTIMATED fraud probability. It is evidence for the risk engine, not proof of fraud.
 """
 import json
+import os
 from pathlib import Path
 
 import joblib
@@ -30,7 +31,7 @@ MODEL_DIR = Path(__file__).parents[1] / "models"
 DIRECTION = {
     **dict.fromkeys(["dup_exact", "dup_similar", "dup_same_bill", "po_wrong_vendor", "po_over_pct", "price_over_pct", "quantity_over_pct",
                      "split_suspect", "bank_unknown", "bank_unverified", "bank_shared", "contact_changed_near_bank", "paid_vs_invoiced",
-                     "amount_vs_recent", "amount_vs_old", "odd_hour"], 1),
+                     "amount_vs_recent", "amount_vs_old", "amount_vs_trusted", "drift_vs_trusted", "odd_hour"], 1),
     "vendor_kyc": -1, "trusted_channels": -1,
     # SHAP showed the first model treating a long payment history as a sign of fraud, a side effect of where the
     # synthetic fraud was planted. A longer relationship must never count against a vendor.
@@ -41,12 +42,12 @@ DIRECTION = {
 class FraudModel:
     def __init__(self, seed=42, use_anomaly=False, **params):
         self.use_anomaly = use_anomaly
-        self.forest = IsolationForest(n_estimators=200, random_state=seed, n_jobs=-1)
+        self.forest = IsolationForest(n_estimators=200, random_state=seed)
         self.columns = FEATURES + [ANOMALY] * use_anomaly
         # Shallow trees and a slow learning rate: there are only a few hundred fraud examples.
         # No class weighting: it would inflate the probabilities that become risk points.
         self.booster = XGBClassifier(**dict(n_estimators=300, max_depth=4, learning_rate=.05, subsample=.8, colsample_bytree=.8,
-                                           min_child_weight=5, reg_lambda=2, eval_metric="logloss", random_state=seed, n_jobs=4,
+                                           min_child_weight=5, reg_lambda=2, eval_metric="logloss", random_state=seed, n_jobs=int(os.environ.get("OMP_NUM_THREADS", 4)),
                                            monotone_constraints={c: DIRECTION.get(c, 0) for c in self.columns}) | params)
 
     def fit(self, x, y):

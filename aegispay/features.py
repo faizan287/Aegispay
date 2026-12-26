@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .baseline import RECENT_FEW, trusted_normal
 from .mapping import FIELDS, apply, read_csv
 
 DAY = np.timedelta64(1, "D")
@@ -28,6 +29,8 @@ MEANING = {
     "amount": "payment amount",
     "amount_vs_recent": "amount divided by the vendor's recent normal amount",
     "amount_vs_old": "amount divided by the vendor's normal amount from over 90 days ago",
+    "amount_vs_trusted": "amount divided by the vendor's trusted normal, which can only move slowly",
+    "drift_vs_trusted": "typical size of the latest payments divided by the vendor's trusted normal",
     "paid_vs_invoiced": "payment amount divided by invoice amount",
     "history_count": "earlier payments to this vendor",
     "vendor_age_days": "days since the vendor was registered",
@@ -136,6 +139,9 @@ def arrays(g):
     """One vendor's payments as plain arrays, which are much faster to read than a table."""
     c = {k: g[k].to_numpy() for k in ("amount", "paid", "requested_at", "received_at", "seq", "invoice_id", "po_id",
                                       "invoice_number", "invoice_date", "destination_account", "quantity", "unit_price", "po_amount")}
+    # Payments that were held, blocked or rejected never teach the system what is normal.
+    refused = g["status"].isin(["HELD", "BLOCKED", "REJECTED"]).to_numpy() if "status" in g else None
+    c["trusted"] = trusted_normal(c["paid"], c["requested_at"], refused)
     c["plain"] = np.array([plain_number(n) if n else None for n in c["invoice_number"]], dtype=object)
     return c
 
@@ -190,9 +196,12 @@ def amount_facts(c, i):
     n = np.searchsorted(c["requested_at"], now)           # payments requested strictly earlier
     past, when = c["paid"][:n], c["requested_at"][:n]
     old = past[when < now - OLD_DAYS * DAY]
+    trusted = c["trusted"][n - 1] if n else np.nan
     return {"amount": c["paid"][i],
             "amount_vs_recent": ratio(c["paid"][i], np.median(past[-RECENT:])) if n >= HISTORY_NEEDED else np.nan,
             "amount_vs_old": ratio(c["paid"][i], np.median(old)) if len(old) >= HISTORY_NEEDED else np.nan,
+            "amount_vs_trusted": ratio(c["paid"][i], trusted),
+            "drift_vs_trusted": ratio(np.median(np.append(past[-RECENT_FEW + 1:], c["paid"][i])), trusted),
             "paid_vs_invoiced": ratio(c["paid"][i], c["amount"][i])}
 
 

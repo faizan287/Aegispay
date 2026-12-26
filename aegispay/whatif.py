@@ -19,7 +19,7 @@ CHECKS = {
                         dict(has_po=1, po_wrong_vendor=0, po_over_pct=0, po_total_over_pct=0, price_over_pct=0, quantity_over_pct=0), False),
     "not_a_duplicate": ("Confirmed as a separate bill", dict(dup_exact=0, dup_similar=0, dup_same_bill=0), False),
     "split_approved": ("The combined total was approved at the higher level", dict(split_suspect=0), False),
-    "amount_confirmed": ("Someone other than the requester checked the amount against what was delivered", dict(amount_vs_recent=1, amount_vs_old=1), False),
+    "amount_confirmed": ("Someone other than the requester checked the amount against what was delivered", dict(amount_vs_recent=1, amount_vs_old=1, amount_vs_trusted=1, drift_vs_trusted=1), False),
 }
 
 
@@ -30,7 +30,7 @@ DOUBT = {
     "order_corrected": lambda f: f["has_po"] == 0 or f["po_wrong_vendor"] == 1 or max_known(f, "po_over_pct", "po_total_over_pct") > 0,
     "not_a_duplicate": lambda f: f["dup_exact"] == 1 or f["dup_similar"] == 1 or f["dup_same_bill"] == 1,
     "split_approved": lambda f: f["split_suspect"] == 1,
-    "amount_confirmed": lambda f: max_known(f, "amount_vs_recent", "amount_vs_old") > 1.5,
+    "amount_confirmed": lambda f: max_known(f, "amount_vs_recent", "amount_vs_old", "drift_vs_trusted") > 1.5,
 }
 
 
