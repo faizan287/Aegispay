@@ -19,7 +19,7 @@ import pandas as pd
 from rapidfuzz import fuzz
 from scipy.optimize import linear_sum_assignment
 
-FIELDS = json.loads((Path(__file__).parent / "fields.json").read_text())
+FIELDS = json.loads((Path(__file__).parent / "fields.json").read_text(encoding="utf-8"))
 SHORT = {"amt": "amount", "inv": "invoice", "no": "number", "num": "number", "nbr": "number", "acct": "account",
          "acc": "account", "ac": "account", "dt": "date", "qty": "quantity", "vend": "vendor", "ven": "vendor",
          "supp": "supplier", "sup": "supplier", "ref": "reference", "val": "value", "desc": "description",

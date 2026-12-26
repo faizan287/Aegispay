@@ -1,7 +1,7 @@
 """The REST API. Start it with:  uvicorn backend.api:app
-Settings come from the environment: DATABASE_URL (see README)."""
+The database address comes from backend/config.py."""
 import json
-import os
+import mimetypes
 import time
 from contextlib import asynccontextmanager
 from datetime import date
@@ -22,6 +22,7 @@ from aegispay.models import MODEL_DIR, load_model
 from aegispay.risk import assess_all
 
 from . import service as s
+from .config import database_url
 
 state = {}
 
@@ -31,7 +32,7 @@ async def lifespan(app):
     state["model"] = state["version"] = None
     if (MODEL_DIR / "fraud_model.joblib").exists():
         state["model"], state["version"] = load_model(), json.loads((MODEL_DIR / "about.json").read_text())["version"]
-    with ConnectionPool(os.environ.get("DATABASE_URL", "postgresql://localhost/aegispay"), min_size=1, max_size=8) as pool:
+    with ConnectionPool(database_url(), min_size=1, max_size=8) as pool:
         state["pool"] = pool
         yield
 
@@ -272,5 +273,7 @@ def import_assess(cur: Cur, user: User, body: Csv):
 
 # ---------- the website ----------
 SITE = Path(__file__).parents[1] / "frontend/dist"
-if SITE.exists():                                         # built with "npm run build"; must stay last, it catches every other address
+mimetypes.add_type("text/javascript", ".js")            # some Windows computers say text/plain, and browsers then refuse to run it
+mimetypes.add_type("text/css", ".css")
+if SITE.exists():                                         # must stay last, it catches every other address
     app.mount("/", StaticFiles(directory=SITE, html=True))

@@ -21,6 +21,7 @@ from aegispay.models import MODEL_DIR, load_model
 from aegispay.risk import POLICY, assess
 
 from . import service as s
+from .config import database_url
 
 ROOT = Path(__file__).parents[1]
 START = pd.Timestamp("2025-12-01")
@@ -44,7 +45,7 @@ def seed(url, folder=ROOT / "data/generated", reset=False, start=START, password
             if not reset:
                 raise SystemExit("This database already has AegisPay tables. Use --reset to delete them and start again.")
             cur.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
-        cur.execute((ROOT / "db/schema.sql").read_text())
+        cur.execute((ROOT / "db/schema.sql").read_text(encoding="utf-8"))
         for name, role in (("admin", "ADMIN"), ("reviewer", "REVIEWER")):
             cur.execute("INSERT INTO users (username, password_hash, role) VALUES (%s, %s, %s)", (name, s.hash_password(passwords[name]), role))
         policy_id = s.one(cur, "INSERT INTO policies (settings) VALUES (%s) RETURNING policy_id", Jsonb(POLICY))["policy_id"]
@@ -74,6 +75,6 @@ def seed(url, folder=ROOT / "data/generated", reset=False, start=START, password
 
 
 if __name__ == "__main__":
-    pw, history, live = seed(os.environ.get("DATABASE_URL", "postgresql://localhost/aegispay"), reset="--reset" in sys.argv)
+    pw, history, live = seed(database_url(), reset="--reset" in sys.argv)
     print(f"{history} past payments imported, {live} payments checked by the firewall")
     print("Logins (shown only now):", ", ".join(f"{u} / {p}" for u, p in pw.items()))

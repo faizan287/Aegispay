@@ -23,4 +23,4 @@ for name, m in (("Rules only", None), ("Rules + both models", model)):
     print(pd.crosstab(bad.map({True: "fraud", False: "honest"}).rename("truth"), r.decision).to_string())
 print("\nFraud by type"); print(pd.crosstab(t.fraud_type[bad], r.decision[bad], normalize="index").round(2).to_string())
 amount = x.amount[t.index]
-print(f"\nFraud money: ₹{amount[bad].sum():,.0f} in total, ₹{amount[bad & stop].sum():,.0f} stopped ({amount[bad & stop].sum() / amount[bad].sum():.0%})")
+print(f"\nFraud money: Rs {amount[bad].sum():,.0f} in total, Rs {amount[bad & stop].sum():,.0f} stopped ({amount[bad & stop].sum() / amount[bad].sum():.0%})")

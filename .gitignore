@@ -7,4 +7,3 @@ node_modules/
 .pytest_cache/
 data/generated/features.csv
 models/
-frontend/dist/
