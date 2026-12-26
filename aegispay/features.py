@@ -132,6 +132,23 @@ def over(a, b):
     return 100 * (ratio(a, b) - 1)
 
 
+def arrays(g):
+    """One vendor's payments as plain arrays, which are much faster to read than a table."""
+    c = {k: g[k].to_numpy() for k in ("amount", "paid", "requested_at", "received_at", "seq", "invoice_id", "po_id",
+                                      "invoice_number", "invoice_date", "destination_account", "quantity", "unit_price", "po_amount")}
+    c["plain"] = np.array([plain_number(n) if n else None for n in c["invoice_number"]], dtype=object)
+    return c
+
+
+def split_table(tables, approval_limit):
+    """Only the facts that depend on the approval limit, for trying out another limit quickly."""
+    rows = {}
+    for _, g in join_payments(tables).groupby("vendor_id", sort=False):
+        c = arrays(g)
+        rows.update({pid: split_facts(c, i, approval_limit) for i, pid in enumerate(g["payment_id"]) if not pd.isna(pid)})
+    return pd.DataFrame.from_dict(rows, orient="index").astype(float)
+
+
 def build(tables, approval_limit=100_000, vendors=None):
     """Facts for every payment (or only for some vendors). Returns a table indexed by payment_id."""
     d = join_payments(tables)
@@ -149,9 +166,7 @@ def build(tables, approval_limit=100_000, vendors=None):
     has_clock = bool((asked != asked.dt.normalize()).any())       # dates without a time say nothing about odd hours
     rows = []
     for vendor, g in d.groupby("vendor_id", sort=False):
-        c = {k: g[k].to_numpy() for k in ("amount", "paid", "requested_at", "received_at", "seq", "invoice_id", "po_id",
-                                          "invoice_number", "invoice_date", "destination_account", "quantity", "unit_price", "po_amount")}
-        c["plain"] = np.array([plain_number(n) if n else None for n in c["invoice_number"]], dtype=object)
+        c = arrays(g)
         a, k = (acc_of or {}).get(vendor, NONE), (con_of or {}).get(vendor, NONE)
         for i, pid in enumerate(g["payment_id"]):
             if pd.isna(pid):
