@@ -152,3 +152,25 @@ def test_contact_verified_after_the_request_is_not_trusted():
     t["vendor_contacts"] = pd.DataFrame({"vendor_id": ["V"], "channel": ["PHONE"], "value": ["p"],
         "added_at": pd.to_datetime(["2023-01-01"]), "verified_at": pd.to_datetime(["2025-03-20"])})
     assert build(t).loc["x", "trusted_channels"] == 0
+
+
+def orders(**second):
+    """Two bills of 60,000 two days apart, on POs P1 and P2 unless changed."""
+    ts = pd.Timestamp
+    base = dict(vendor_id="V", quantity=1.0, unit_price=60000.0, amount=60000.0, invoice_date=ts("2025-03-10"), destination_account="OLD")
+    a = base | dict(invoice_id="a", invoice_number="N-101", po_id="P1", received_at=ts("2025-03-10 10:00"), requested_at=ts("2025-03-10 12:00"))
+    b = base | dict(invoice_id="b", invoice_number="N-102", po_id="P2", received_at=ts("2025-03-12 10:00"), requested_at=ts("2025-03-12 12:00")) | second
+    pos = pd.DataFrame([dict(po_id=p, vendor_id="V", quantity=n, unit_price=60000.0, approved_amount=n * 60000.0) for p, n in (("P1", 1.0), ("P2", 1.0), ("P3", 2.0))])
+    if second.get("po_id") == "P3":
+        a["po_id"] = "P3"
+    return build({"invoices": pd.DataFrame([a, b]), "purchase_orders": pos}).loc["b", ["dup_same_bill", "split_suspect"]].tolist()
+
+
+def test_separate_orders_are_neither_duplicates_nor_splits():
+    assert orders() == [0, 0]
+
+
+def test_same_bill_and_split_when_no_separate_order_explains_it():
+    assert orders(po_id="P1") == [1, 1]          # P1 is now billed twice
+    assert orders(po_id="P3") == [0, 1]          # equal parts of one order: not a duplicate, but may be a split
+    assert orders(po_id=None) == [1, 0]          # same amount and date, no order at all

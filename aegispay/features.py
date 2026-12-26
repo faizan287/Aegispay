@@ -42,10 +42,10 @@ MEANING = {
     "po_wrong_vendor": "PO belongs to another vendor or does not exist (1 = yes)",
     "dup_exact": "same invoice number already received (1 = yes)",
     "dup_similar": "almost the same invoice number already received (1 = yes)",
-    "dup_same_bill": "same amount already billed on the same PO or date (1 = yes)",
-    "split_total_vs_limit": "total of nearby invoices divided by the approval limit",
-    "split_count": "invoices from this vendor within 7 days, including this one",
-    "split_suspect": "each nearby invoice is under the limit but together they are over it (1 = yes)",
+    "dup_same_bill": "same amount already billed, and no separate order explains it (1 = yes)",
+    "split_total_vs_limit": "total of the pieces divided by the approval limit",
+    "split_count": "possible pieces: invoices within 7 days on the same PO, or all without a PO",
+    "split_suspect": "each piece is under the limit but together they are over it (1 = yes)",
     "bank_unknown": "destination account is not registered for this vendor (1 = yes)",
     "bank_changed": "destination account is not the vendor's first account (1 = yes)",
     "bank_age_days": "days since the destination account was added",
@@ -234,10 +234,13 @@ def po_facts(c, i, pos, vendor):
 def duplicate_facts(c, i, po_total_over):
     before = earlier(c, i)
     same_amount = before & (np.abs(c["amount"] - c["amount"][i]) < .01)
-    same_date = c["invoice_date"] == c["invoice_date"][i]
-    # Equal part-deliveries of one PO look the same, so the PO must also be billed beyond its amount.
-    same_po = (c["po_id"] == c["po_id"][i]) & (po_total_over > 1)
-    f = {"dup_same_bill": float((same_amount & (same_date | same_po)).any())}
+    po, number = c["po_id"][i], c["invoice_number"][i]
+    # The same amount alone proves nothing: equal part-deliveries and repeat orders are normal. It is the same
+    # BILL if the number matches too, or its PO is now billed beyond its amount, or no separate POs explain it.
+    same_number = c["plain"] == c["plain"][i] if number else np.zeros(len(before), bool)
+    overbilled = (c["po_id"] == po) & (po_total_over > 1)
+    unexplained = (c["invoice_date"] == c["invoice_date"][i]) & (np.array([x is None for x in c["po_id"]]) | (po is None))
+    f = {"dup_same_bill": float((same_amount & (same_number | overbilled | unexplained)).any())}
     if c["invoice_number"][i]:
         exact = before & (c["invoice_number"] == c["invoice_number"][i])
         f["dup_exact"] = float(exact.any())
@@ -248,7 +251,10 @@ def duplicate_facts(c, i, po_total_over):
 def split_facts(c, i, limit):
     known = c["received_at"] <= c["requested_at"][i]
     near = np.abs(c["received_at"] - c["received_at"][i]) <= SPLIT_DAYS * DAY
-    amounts = c["amount"][first_of_each_invoice(c, known & near | (np.arange(len(near)) == i))]
+    # Bills with their own approved POs are separate purchases. Pieces share one PO, or have none.
+    po = c["po_id"][i]
+    pieces = c["po_id"] == po if po is not None else np.array([x is None for x in c["po_id"]])
+    amounts = c["amount"][first_of_each_invoice(c, known & near & pieces | (np.arange(len(near)) == i))]
     small = amounts[amounts < limit]
     return {"split_total_vs_limit": amounts.sum() / limit, "split_count": len(amounts),
             "split_suspect": float(c["amount"][i] < limit and len(small) > 1 and small.sum() > limit)}
