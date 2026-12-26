@@ -21,6 +21,7 @@ POLICY = {
     "amount_high": 3,             # times the vendor's normal amount
     "amount_very_high": 6,
     "slow_rise": 1.7,             # recent payments, times the trusted normal (see baseline.py)
+    "slow_rise_swings": 3,        # and this many times what the vendor's amounts normally jump around
     "busy_week": 3,               # times the vendor's normal week
     "new_vendor_payments": 3,     # fewer earlier payments than this = new vendor
     "new_vendor_large_share": 0.5,  # of the approval limit
@@ -68,9 +69,8 @@ def purchase_order(f, p):
 
 def splitting(f, p):
     if f["split_suspect"] == 1:
-        total = f["split_total_vs_limit"] * p["approval_limit"]
         return Finding("invoice_split", 30, f"{f['split_count']:.0f} invoices within 7 days are each under the approval limit "
-                       f"but total ₹{total:,.0f}", "HOLD")
+                       f"but together {f['split_total_vs_limit']:.1f} times that limit", "HOLD")
 
 
 def bank_account(f, p):
@@ -98,7 +98,7 @@ def amount(f, p):
         return Finding("amount_very_high", 25, f"Amount is {now:.1f} times this vendor's normal payment", "HOLD")
     if now > p["amount_high"]:
         return Finding("amount_high", 15, f"Amount is {now:.1f} times this vendor's normal payment")
-    if drift > p["slow_rise"]:
+    if drift > p["slow_rise"] and f["drift_vs_swing"] > p["slow_rise_swings"]:
         return Finding("slow_rise", 25, f"Payments have crept up: recent ones are {drift:.1f} times this vendor's trusted normal", "HOLD")
 
 

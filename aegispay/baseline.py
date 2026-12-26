@@ -18,6 +18,18 @@ MAX_GAP_DAYS = 60       # a long silence does not earn a big jump
 EXTREME = 2.5           # payments above this many times normal never teach
 
 
+def usual_swing(paid):
+    """How much this vendor's typical amount moves by chance (standard deviation, in logs).
+
+    Measured on the jumps between consecutive payments. A slow rise makes only small jumps, so a fraudster
+    cannot widen the allowance by raising invoices a little each time."""
+    paid = paid[paid > 0]
+    if len(paid) < 5:
+        return np.nan
+    one = np.median(np.abs(np.diff(np.log(paid)))) / .954   # .954 = typical jump between two draws of spread 1
+    return max(.67 * one, .05)                              # the middle one of 3 payments swings .67 as much as one
+
+
 def trusted_normal(paid, when, refused=None):
     """The trusted normal AFTER each payment (payments in time order). NaN until there are 3 payments to learn from."""
     out, learned, normal, last = np.full(len(paid), np.nan), [], np.nan, None

@@ -26,6 +26,7 @@ SAY = {
     "amount_vs_old": times("the vendor's normal from over 90 days ago"),
     "amount_vs_trusted": times("the vendor's trusted normal"),
     "drift_vs_trusted": lambda v: f"Recent payments are {v:.1f} times the vendor's trusted normal",
+    "drift_vs_swing": lambda v: f"The rise is {max(v, 0):.1f} times what this vendor's amounts normally jump around",
     "paid_vs_invoiced": lambda v: "Payment equals the invoice" if abs(v - 1) < .005 else f"Payment is {v:.0%} of the invoice",
     "history_count": lambda v: f"Vendor has {plural(v, 'earlier payment')}",
     "vendor_age_days": lambda v: f"Vendor was registered {plural(v, 'day')} ago",

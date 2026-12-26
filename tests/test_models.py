@@ -6,7 +6,7 @@ from aegispay.models import DIRECTION, FEATURES, FraudModel, load_model, split_b
 
 
 def test_models_only_see_the_facts(model):
-    assert FEATURES == list(MEANING) and model.columns == FEATURES
+    assert set(MEANING) - set(FEATURES) == {"drift_vs_swing"} and model.columns == FEATURES
     assert not set(model.columns) & {"is_fraud", "fraud_type", "scenario", "case_id"}
 
 

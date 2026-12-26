@@ -183,6 +183,8 @@ def test_policy_rights_validation_and_replay(client, as_):
         assert client.post("/api/policy", json=ask | dict(changes=bad), headers=as_["admin"]).status_code == 422, bad
     same = client.post("/api/policy/replay", json={"changes": {}}, headers=as_["reviewer"]).json()
     assert same["old"] == same["new"]
+    assert 0 < same["outcomes_known"] < same["old"]["payments"]          # payments entered in the app have no known answer
+    assert same["old"]["fraud_stopped"] + same["old"]["fraud_missed"] + same["old"]["honest_delayed"] <= same["outcomes_known"]
     r = client.post("/api/policy/replay", json={"changes": {"hold_from": 15, "approval_limit": 60000}}, headers=as_["reviewer"])
     assert r.status_code == 200 and r.json()["new"]["approved"] < r.json()["old"]["approved"]
     old = client.get("/api/policy", headers=as_["admin"]).json()

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from aegispay.baseline import MAX_MOVE, trusted_normal
+from aegispay.baseline import MAX_MOVE, trusted_normal, usual_swing
 from aegispay.features import build
 from tests.test_features import world
 
@@ -50,3 +50,18 @@ def test_refused_payments_in_the_tables_are_ignored(status, learns):
     t["invoices"].loc[2:4, ["amount", "status"]] = [60000.0, status]
     normal = 30000 / build(t).loc["x", "amount_vs_trusted"] if not np.isnan(build(t).loc["x", "amount_vs_trusted"]) else None
     assert (normal is not None and normal > 30000) == learns
+
+
+def test_swing_is_wide_for_erratic_vendors_and_cannot_be_widened_by_a_slow_rise():
+    rng = np.random.default_rng(1)
+    steady, erratic = 100 * np.exp(rng.normal(0, .1, 60)), 100 * np.exp(rng.normal(0, 1, 60))
+    assert usual_swing(erratic) == pytest.approx(.67, abs=.25) and usual_swing(steady) == pytest.approx(.067, abs=.025)
+    rise = np.r_[steady, 100 * 1.12 ** np.arange(1, 11) * np.exp(rng.normal(0, .1, 10))]
+    assert usual_swing(rise) < 1.5 * usual_swing(steady)
+    assert np.isnan(usual_swing(np.array([1.0, 2.0])))
+
+
+def test_an_erratic_vendor_is_not_accused_of_creeping_up():
+    from aegispay.rules import run
+    from tests.test_rules import CLEAN
+    assert not run(CLEAN | dict(drift_vs_trusted=2.5, drift_vs_swing=1.2))

@@ -6,11 +6,13 @@ import time
 from contextlib import asynccontextmanager
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import Annotated, Literal
 
 import psycopg
 from fastapi import Body, Depends, FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
@@ -266,3 +268,9 @@ def import_assess(cur: Cur, user: User, body: Csv):
               "reasons": [f["reason"] for f in q.findings]} for i, q in zip(order.index, order.itertuples())]
     return s.clean({"accepted": len(good), "rejected": len(bad), "reject_reasons": bad.reject_reason.value_counts().head(10).to_dict() if len(bad) else {},
                     "decisions": r.decision.value_counts().to_dict(), "checks": mapping.checks({"invoices": good}).to_dict("records"), "items": items})
+
+
+# ---------- the website ----------
+SITE = Path(__file__).parents[1] / "frontend/dist"
+if SITE.exists():                                         # built with "npm run build"; must stay last, it catches every other address
+    app.mount("/", StaticFiles(directory=SITE, html=True))

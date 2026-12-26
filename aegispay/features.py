@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .baseline import RECENT_FEW, trusted_normal
+from .baseline import RECENT_FEW, trusted_normal, usual_swing
 from .mapping import FIELDS, apply, read_csv
 
 DAY = np.timedelta64(1, "D")
@@ -31,6 +31,7 @@ MEANING = {
     "amount_vs_old": "amount divided by the vendor's normal amount from over 90 days ago",
     "amount_vs_trusted": "amount divided by the vendor's trusted normal, which can only move slowly",
     "drift_vs_trusted": "typical size of the latest payments divided by the vendor's trusted normal",
+    "drift_vs_swing": "that rise, compared with how much this vendor's amounts normally jump around",
     "paid_vs_invoiced": "payment amount divided by invoice amount",
     "history_count": "earlier payments to this vendor",
     "vendor_age_days": "days since the vendor was registered",
@@ -197,11 +198,13 @@ def amount_facts(c, i):
     past, when = c["paid"][:n], c["requested_at"][:n]
     old = past[when < now - OLD_DAYS * DAY]
     trusted = c["trusted"][n - 1] if n else np.nan
+    drift = ratio(np.median(np.append(past[-RECENT_FEW + 1:], c["paid"][i])), trusted)
     return {"amount": c["paid"][i],
             "amount_vs_recent": ratio(c["paid"][i], np.median(past[-RECENT:])) if n >= HISTORY_NEEDED else np.nan,
             "amount_vs_old": ratio(c["paid"][i], np.median(old)) if len(old) >= HISTORY_NEEDED else np.nan,
             "amount_vs_trusted": ratio(c["paid"][i], trusted),
-            "drift_vs_trusted": ratio(np.median(np.append(past[-RECENT_FEW + 1:], c["paid"][i])), trusted),
+            "drift_vs_trusted": drift,
+            "drift_vs_swing": np.log(drift) / usual_swing(past) if drift > 0 else np.nan,
             "paid_vs_invoiced": ratio(c["paid"][i], c["amount"][i])}
 
 

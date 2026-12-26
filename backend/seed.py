@@ -56,6 +56,9 @@ def seed(url, folder=ROOT / "data/generated", reset=False, start=START, password
             with cur.copy(f"COPY {n} ({', '.join(df.columns)}) FROM STDIN") as copy:
                 for r in df.itertuples(index=False):
                     copy.write_row([None if v == "" else str(v) for v in r])
+        # One order per vendor that nobody has billed yet, so an honest invoice can be entered in the app.
+        cur.execute("""INSERT INTO purchase_orders SELECT 'PO' || nextval('new_ids'), vendor_id, item, quantity, unit_price, approved_amount, current_date - 7
+                       FROM (SELECT DISTINCT ON (vendor_id) * FROM purchase_orders ORDER BY vendor_id, order_date DESC, po_id) o""")
         s.audit(cur, "INSTALLED", "AegisPay", {"imported_payments": int(old.sum()), "data": "synthetic"})
 
         live = pay[~old].sort_values("requested_at")

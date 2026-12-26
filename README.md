@@ -4,7 +4,7 @@ AI-powered adaptive payment firewall for detecting suspicious payments and invoi
 College mini project, CSE (Data Science), Acharya Institute of Technology.
 
 ## Status
-Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history), PostgreSQL schema, column mapping for other companies' CSV files, feature extraction (34 facts per payment), rule-based detection, two ML models (Isolation Forest and XGBoost), the 0-100 risk score with Approve, Hold and Block, explanations, What-If, policy replay, the trusted-channel check, poison-safe learning, and the backend (REST API, payment firewall, human review, audit log). The website is not built yet.
+Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history), PostgreSQL schema, column mapping for other companies' CSV files, feature extraction (35 facts per payment), rule-based detection, two ML models (Isolation Forest and XGBoost), the 0-100 risk score with Approve, Hold and Block, explanations, What-If, policy replay, the trusted-channel check, poison-safe learning, and the backend (REST API, payment firewall, human review, audit log), and the website.
 
 ## Run
 Needs Python 3 and PostgreSQL 13+.
@@ -52,14 +52,17 @@ Accuracy is measured on synthetic data only.
 python -m aegispay.explain P21610
 ```
 
-## Start the backend
+## Start the app
 You need PostgreSQL 13 or newer and an empty database. Do the dataset, feature and training steps above first.
 ```bash
 createdb aegispay
 export DATABASE_URL=postgresql://localhost/aegispay
 python -m backend.seed
+(cd frontend && npm install && npm run build)
 uvicorn backend.api:app
 ```
+Then open http://localhost:8000. Building the website needs Node.js 22 or newer, and only has to be repeated when `frontend/src` changes.
+
 `backend.seed` prints the two logins (`admin` and `reviewer`) once. Set `AEGIS_ADMIN_PASSWORD` and `AEGIS_REVIEWER_PASSWORD`
 first to choose your own. On Windows use `set` instead of `export`. Every API call is listed at http://localhost:8000/docs.
 

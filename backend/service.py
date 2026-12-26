@@ -242,6 +242,7 @@ def details(cur, payment_id):
         useful = whatif.relevant(facts)
         out["factors"] = rows(cur, "SELECT rule, points, minimum_decision, reason FROM risk_factors WHERE assessment_id = %s ORDER BY factor_id", a["assessment_id"])
         out["checks"] = [{"id": c, "label": label, "needs_contact": needs, "relevant": c in useful} for c, (label, _, needs) in whatif.CHECKS.items()]
+        out["policy"] = POLICY | one(cur, "SELECT settings FROM policies WHERE policy_id = %s", a["policy_id"])["settings"]
         out["reviews"] = rows(cur, "SELECT r.*, u.username FROM reviews r JOIN users u ON u.user_id = r.reviewer_id WHERE assessment_id = %s ORDER BY review_id", a["assessment_id"])
     return out
 
@@ -291,8 +292,8 @@ def replay_policy(cur, model, change):
         tables = {"invoices": frame(cur, "SELECT * FROM invoices WHERE vendor_id = ANY(%s) ORDER BY received_at, invoice_id", who),
                   "payments": frame(cur, "SELECT p.payment_id, p.invoice_id, p.amount, p.requested_at FROM payments p JOIN invoices USING (invoice_id) WHERE vendor_id = ANY(%s)", who)}
         x = replay.with_limit(x, tables, now["approval_limit"])
-    out = replay.replay(x, model, change, tables, known.astype(int) if known.notna().all() else None, now)
-    return out | {"stricter": out["stricter"][:200], "looser": out["looser"][:200], "outcomes_known": bool(known.notna().all())}
+    out = replay.replay(x, model, change, tables, known.astype(float) if known.notna().any() else None, now)
+    return out | {"stricter": out["stricter"][:200], "looser": out["looser"][:200], "outcomes_known": int(known.notna().sum())}
 
 
 # ---------- human review ----------

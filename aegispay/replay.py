@@ -40,7 +40,7 @@ def describe(decision, amount, is_fraud):
     d = {"payments": len(stop), "approved": int((~stop).sum()), "held": int((decision == "HOLD").sum()), "blocked": int((decision == "BLOCK").sum())}
     if is_fraud is not None:
         bad = is_fraud.loc[decision.index] == 1
-        d |= {"fraud_stopped": int((stop & bad).sum()), "fraud_missed": int((~stop & bad).sum()), "honest_delayed": int((stop & ~bad).sum()),
+        d |= {"fraud_stopped": int((stop & bad).sum()), "fraud_missed": int((~stop & bad).sum()), "honest_delayed": int((stop & (is_fraud.loc[decision.index] == 0)).sum()),
               "fraud_money_missed": float(amount[~stop & bad].sum())}
     return d
 

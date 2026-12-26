@@ -20,7 +20,7 @@ from xgboost import XGBClassifier
 
 from .features import MEANING
 
-FEATURES = list(MEANING)
+FEATURES = [f for f in MEANING if f != "drift_vs_swing"]      # that one is only for the slow-rise rule
 ANOMALY = "anomaly_score"
 # The forest must not call a vendor strange just for being new, or for being a frequent supplier.
 FOREST_FACTS = [f for f in FEATURES if f not in ("history_count", "vendor_age_days")]
