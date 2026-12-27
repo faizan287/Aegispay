@@ -34,7 +34,7 @@ export function useAction() {
 
 const LOOK: Record<string, [string, string, string]> = {   // colour, sign, words: never colour alone
   APPROVE: ["good", "✓", "Approve"], HOLD: ["warn", "‖", "Hold"], BLOCK: ["bad", "✕", "Block"],
-  RELEASED: ["good", "✓", "Released"], HELD: ["warn", "‖", "Held"], BLOCKED: ["bad", "✕", "Blocked"],
+  RELEASED: ["good", "✓", "Ready to pay"], PAID: ["good", "₹", "Paid"], HELD: ["warn", "‖", "Held"], BLOCKED: ["bad", "✕", "Blocked"],
   REJECTED: ["off", "–", "Rejected"], PENDING: ["off", "…", "Pending"],
 };
 export function Badge({ of }: { of: Status | Decision }) {
@@ -63,6 +63,20 @@ export function Pager({ page, total, size, go }: { page: number; total: number; 
       <button className="plain" disabled={page >= last} onClick={() => go(page + 1)}>Older</button>
     </nav>
   );
+}
+
+/** The uploaded bill as a picture. It needs the login, so a plain <img src> would not work. */
+export function BillImage({ id }: { id: number }) {
+  const { data, error } = useLoad<Blob>(`/bills/${id}/image`);
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!data) return;
+    const u = URL.createObjectURL(data);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [data]);
+  if (!url) return <Loading error={error} />;
+  return <a className="bill" href={url} target="_blank" rel="noreferrer" title="Open full size"><img src={url} alt="The uploaded bill" /></a>;
 }
 
 const RULES: Record<string, string> = {

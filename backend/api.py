@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 import psycopg
 from fastapi import Body, Depends, FastAPI, Header, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -95,6 +95,8 @@ class NewPayment(BaseModel):
     due_date: date
     destination_account: Text
     destination_ifsc: Text
+    document_id: int | None = None                         # the uploaded bill, if there is one
+    verified: bool = False                                 # the clerk compared the form with the bill
 
     @model_validator(mode="after")
     def dates(self):
@@ -164,7 +166,7 @@ def dashboard(cur: Cur, user: User):
 
 
 @app.get("/api/payments")
-def payments(cur: Cur, user: User, status: Literal["", "WAITING", "HELD", "BLOCKED", "RELEASED", "REJECTED"] = "", search: Annotated[str, Query(max_length=64)] = "",
+def payments(cur: Cur, user: User, status: Literal["", "WAITING", "HELD", "BLOCKED", "RELEASED", "REJECTED", "PAID"] = "", search: Annotated[str, Query(max_length=64)] = "",
              page: Annotated[int, Query(ge=1, le=10**6)] = 1):
     return s.clean(s.listing(cur, status, search, page))
 
@@ -189,6 +191,29 @@ def review(cur: Cur, user: User, payment_id: str, body: Review):
 @app.post("/api/payments/{payment_id}/what-if")
 def what_if(cur: Cur, user: User, payment_id: str, body: WhatIf):
     return s.clean(s.what_if(cur, user, payment_id, state["model"], body.checks, body.policy, body.contact_id))
+
+
+# ---------- bills and the demo bank ----------
+@app.post("/api/bills", status_code=201)
+def upload_bill(cur: Cur, user: User, data: Annotated[bytes, Body(media_type="application/octet-stream")], filename: Annotated[str, Query(min_length=1, max_length=200)]):
+    """The file itself is the request body. Returns suggestions for the form; nothing is submitted."""
+    return s.clean(s.read_bill(cur, user, data, filename))
+
+
+@app.get("/api/bills/{document_id}/image")
+def bill_image(cur: Cur, user: User, document_id: int):
+    return Response(s.bill_image(cur, document_id), media_type="image/png", headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
+
+
+@app.post("/api/payments/{payment_id}/pay")
+def pay(cur: Cur, user: User, payment_id: str):
+    done, why = s.pay(cur, user, payment_id)
+    return JSONResponse({"detail": why}, 409) if why else s.clean(s.details(cur, payment_id))
+
+
+@app.get("/api/bank")
+def bank(cur: Cur, user: User, page: Annotated[int, Query(ge=1, le=10**6)] = 1):
+    return s.clean(s.bank(cur, page))
 
 
 # ---------- vendors ----------

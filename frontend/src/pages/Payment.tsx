@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type Contact, type Details, type Policy, type Simulation, type User } from "../api";
 import { AuditList } from "./Audit";
-import { Badge, date, ErrorNote, Loading, money, Panel, ruleName, time, useAction, useLoad } from "../ui";
+import { Badge, BillImage, date, ErrorNote, Loading, money, Panel, ruleName, time, useAction, useLoad } from "../ui";
 
 export function PaymentPage({ user }: { user: User }) {
   const { id } = useParams();
@@ -18,6 +18,7 @@ export function PaymentPage({ user }: { user: User }) {
       </div>
       {!a ? <p className="note">This payment was made before AegisPay was installed, so it was never checked.</p> : (
         <>
+          <Pay d={d} done={set} />
           <Score d={d} />
           <div className="two wide-left">
             <div>
@@ -34,6 +35,7 @@ export function PaymentPage({ user }: { user: User }) {
             </div>
             <div>
               <Documents d={d} />
+              {d.bill && <Panel title="The bill"><p className="quiet">{d.bill.filename}. Click it to see it full size.</p><div className="thumb"><BillImage id={d.bill.document_id} /></div></Panel>}
               <Panel title="Who to contact">
                 <p className="quiet">Use only a safe contact to confirm a bank change. AegisPay does not call or email anyone.</p>
                 <Contacts list={d.contacts} />
@@ -45,7 +47,7 @@ export function PaymentPage({ user }: { user: User }) {
             <WhatIf key={"w" + p.payment_id} d={d} />
             <Panel title="Decision">
               {waiting ? <Review key={"r" + p.payment_id} d={d} user={user} done={set} />
-                : d.reviews!.length === 0 ? <p>Released automatically. No review was needed.</p>
+                : d.reviews!.length === 0 ? <p>Approved automatically. No review was needed.</p>
                 : d.reviews!.map((r) => <p key={r.review_id}><b>{r.username}</b> {r.decision === "APPROVE" ? "released" : "rejected"} this payment on {time(r.reviewed_at)}:<br />“{r.comments}”</p>)}
             </Panel>
           </div>
@@ -62,6 +64,27 @@ export function PaymentPage({ user }: { user: User }) {
         <Panel title="History of this payment"><AuditList items={d.audit} /></Panel>
       </div>
     </>
+  );
+}
+
+/** The firewall in one line: may this money leave, and if not, who can change that? */
+function Pay({ d, done }: { d: Details; done: (d: Details) => void }) {
+  const { busy, error, run } = useAction();
+  const p = d.payment, open = p.status === "RELEASED";
+  const text = {
+    RELEASED: "AegisPay allows this payment. You can send it now.",
+    HELD: "Paused. Another clerk or the manager must review it before it can be paid.",
+    BLOCKED: "Blocked. Only the manager can release it.",
+    REJECTED: "Rejected. This payment will not be paid.",
+    PENDING: "Not checked yet.",
+    PAID: d.transfer ? `Paid on ${time(d.transfer.paid_at)}. Transfer ${d.transfer.transfer_id}.` : "Paid.",
+  }[p.status];
+  return (
+    <section className={"paybar " + ({ RELEASED: "good", PAID: "good", HELD: "warn", BLOCKED: "bad" } as Record<string, string>)[p.status]}>
+      <p>{text}</p>
+      {p.status !== "PAID" && p.status !== "REJECTED" && <button disabled={!open || busy} onClick={() => run(async () => done(await api(`/payments/${p.payment_id}/pay`, {})))}>{busy ? "Paying…" : `Pay ${money(p.amount)}`}</button>}
+      <ErrorNote>{error}</ErrorNote>
+    </section>
   );
 }
 
@@ -197,7 +220,7 @@ function Review({ d, user, done }: { d: Details; user: User; done: (d: Details) 
   const { busy, error, run } = useAction();
   const p = d.payment;
   if (p.submitted_by === user.user_id) return <p className="note">You submitted this payment, so someone else must review it.</p>;
-  const adminOnly = p.status === "BLOCKED" && user.role !== "ADMIN";
+  const adminOnly = p.status === "BLOCKED" && user.role !== "MANAGER";
   const bankOpen = d.checks!.some((c) => c.id === "bank_confirmed" && c.relevant) && !(checks.includes("bank_confirmed") && contact);
   const send = (decision: string) => run(async () => done(await api(`/payments/${p.payment_id}/review`, { decision, comments, checks, contact_id: contact || null })));
   const written = comments.trim().length >= 5;
@@ -206,11 +229,11 @@ function Review({ d, user, done }: { d: Details; user: User; done: (d: Details) 
       <p className="quiet">Tick only the checks you really did. Your name and comment go into the audit log.</p>
       <CheckList d={d} checks={checks} setChecks={setChecks} contact={contact} setContact={setContact} />
       <label>Comment<textarea rows={3} maxLength={1000} placeholder="What did you check, and what did you find?" value={comments} onChange={(e) => setComments(e.target.value)} /></label>
-      {adminOnly ? <p className="note">This payment is blocked. You can reject it, but only an admin can release it.</p>
+      {adminOnly ? <p className="note">This payment is blocked. You can reject it, but only the manager can release it.</p>
         : bankOpen && <p className="note">To release it, first confirm the bank account through a safe contact.</p>}
       <ErrorNote>{error}</ErrorNote>
       <div className="row">
-        <button disabled={busy || !written || adminOnly || bankOpen} onClick={() => send("APPROVE")}>Release payment</button>
+        <button disabled={busy || !written || adminOnly || bankOpen} onClick={() => send("APPROVE")}>Release for payment</button>
         <button className="danger" disabled={busy || !written} onClick={() => send("REJECT")}>Reject payment</button>
       </div>
     </>

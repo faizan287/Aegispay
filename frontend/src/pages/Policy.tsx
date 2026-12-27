@@ -22,7 +22,7 @@ export function PolicyPage({ user }: { user: User }) {
   const none = Object.keys(changes).length === 0;
   return (
     <>
-      <div className="title"><div><h1>Policy</h1><p className="quiet">Try new settings on past payments first. Nothing changes until an admin saves them. Policy {data.policy_id} is in force.</p></div></div>
+      <div className="title"><div><h1>Policy</h1><p className="quiet">Try new settings on past payments first. Nothing changes until the manager saves them. Policy {data.policy_id} is in force.</p></div></div>
       <Panel title="Settings">
         {GROUPS.map(([name, items]) => (
           <fieldset key={name}><legend>{name}</legend><div className="fields">
@@ -42,7 +42,7 @@ export function PolicyPage({ user }: { user: User }) {
         <Panel title={`Result on ${count(r.old.payments)} past payments`}>
           <Compare r={r} />
           <Changed title="Would become stricter" ids={r.stricter} /><Changed title="Would become looser" ids={r.looser} />
-          {user.role !== "ADMIN" ? <p className="note">Only an admin can put a policy into force.</p> : (
+          {user.role !== "MANAGER" ? <p className="note">Only the manager can put a policy into force.</p> : (
             <form onSubmit={(e) => { e.preventDefault(); void save.run(async () => {
               const now = await api<{ policy_id: number; settings: Policy }>("/policy", { changes, reason });
               set(now); setTyped({}); setR(null); setReason(""); setSaved(`Policy ${now.policy_id} is now in force for new payments. Earlier decisions stay as they were.`);

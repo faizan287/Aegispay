@@ -1,0 +1,51 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { api, type Bank, type Details } from "../api";
+import { count, ErrorNote, Loading, money, Pager, Panel, time, useAction, useLoad } from "../ui";
+
+export function BankPage() {
+  const [page, setPage] = useState(1);
+  const { data: b, error, reload } = useLoad<Bank>("/bank?page=" + page);
+  const [id, setId] = useState("");
+  const [sent, setSent] = useState("");
+  const { busy, error: refused, run } = useAction();
+  if (!b) return <Loading error={error} />;
+  return (
+    <>
+      <div className="title"><div><h1>Demo bank</h1><p className="quiet">This stands in for the company's real bank. It pays only what AegisPay has released. No real money moves.</p></div></div>
+      <dl className="tiles three">
+        <div><dt>Company balance</dt><dd>{money(b.balance)}</dd></div>
+        <div><dt>Paid to vendors</dt><dd>{money(b.paid)}</dd></div>
+        <div><dt>Transfers</dt><dd>{count(b.total)}</dd></div>
+      </dl>
+      <Panel title="Send a payment">
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          setSent("");
+          void run(async () => {
+            try {
+              const d = await api<Details>(`/payments/${encodeURIComponent(id.trim().toUpperCase())}/pay`, {});
+              setSent(`${money(d.payment.amount)} sent to ${d.payment.vendor_name}. Transfer ${d.transfer!.transfer_id}.`);
+              setId("");
+            } finally { reload(); }
+          });
+        }}>
+          <p className="quiet">Try a payment that is on hold or blocked: the bank asks AegisPay first and refuses.</p>
+          <div className="row"><input aria-label="Payment number" placeholder="Payment number, for example P21804" required value={id} onChange={(e) => setId(e.target.value)} /><button disabled={busy}>Pay</button></div>
+          {refused && <ErrorNote><b>Refused.</b> {refused}</ErrorNote>}
+          {sent && <p className="note good" role="status">{sent}</p>}
+        </form>
+      </Panel>
+      {b.refused.length > 0 && <Panel title="Refused payments">
+        <div className="scroll"><table><thead><tr><th>When</th><th>Payment</th><th>Tried by</th><th>Why it was refused</th></tr></thead>
+          <tbody>{b.refused.map((r) => <tr key={r.audit_id}><td>{time(r.created_at)}</td><td><Link to={"/payments/" + r.payment_id}>{r.payment_id}</Link></td><td>{r.actor}</td><td className="why">{r.details.reason}</td></tr>)}</tbody></table></div>
+      </Panel>}
+      <Panel title="Transfers">
+        <div className="scroll"><table><thead><tr><th>Transfer</th><th>Payment</th><th>To</th><th className="num">Amount</th><th>Paid by</th></tr></thead>
+          <tbody>{b.transfers.map((t) => <tr key={t.transfer_id}><td>{t.transfer_id}<small>{time(t.paid_at)}</small></td><td><Link to={"/payments/" + t.payment_id}>{t.payment_id}</Link></td>
+            <td>{t.vendor_name}<small>{t.account_number} ({t.ifsc})</small></td><td className="num">{money(t.amount)}</td><td>{t.username ?? "Before the demo"}</td></tr>)}</tbody></table></div>
+        <Pager page={page} total={b.total} size={25} go={setPage} />
+      </Panel>
+    </>
+  );
+}

@@ -26,7 +26,7 @@ export function PaymentTable({ rows, empty }: { rows: Row[]; empty: string }) {
   );
 }
 
-const TABS = [["WAITING", "Waiting"], ["HELD", "Held"], ["BLOCKED", "Blocked"], ["RELEASED", "Released"], ["REJECTED", "Rejected"], ["", "All"]];
+const TABS = [["WAITING", "Waiting"], ["HELD", "Held"], ["BLOCKED", "Blocked"], ["RELEASED", "Ready to pay"], ["PAID", "Paid"], ["REJECTED", "Rejected"], ["", "All"]];
 
 export function PaymentsPage() {
   const [q, setQ] = useSearchParams();

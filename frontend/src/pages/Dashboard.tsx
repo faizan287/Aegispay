@@ -10,12 +10,12 @@ export function DashboardPage() {
   const most = Math.max(1, ...d.reasons.map((r) => r.n));
   return (
     <>
-      <div className="title"><h1>Overview</h1><Link className="button" to="/new">Check an invoice</Link></div>
+      <div className="title"><h1>Overview</h1><Link className="button" to="/new">New payment</Link></div>
       <dl className="tiles">
-        <div><dt>Waiting for a person</dt><dd>{count(d.held + d.blocked)}</dd><small>{count(d.held)} held, {count(d.blocked)} blocked</small></div>
+        <div><dt><Link to="/payments?status=WAITING">Waiting for a person</Link></dt><dd>{count(d.held + d.blocked)}</dd><small>{count(d.held)} held, {count(d.blocked)} blocked</small></div>
         <div><dt>Money waiting</dt><dd>{money(Math.round(d.money_waiting))}</dd><small>not released until reviewed</small></div>
-        <div><dt>Released</dt><dd>{count(d.released)}</dd><small>of {count(d.assessed)} checked</small></div>
-        <div><dt>Rejected by reviewers</dt><dd>{count(d.rejected)}</dd><small>{money(Math.round(d.money_rejected))} stopped for good</small></div>
+        <div><dt><Link to="/payments?status=RELEASED">Ready to pay</Link></dt><dd>{count(d.released)}</dd><small>{money(Math.round(d.money_ready))}, allowed by AegisPay</small></div>
+        <div><dt>Paid</dt><dd>{count(d.paid)}</dd><small>{count(d.rejected)} rejected, {money(Math.round(d.money_rejected))} stopped for good</small></div>
       </dl>
       <Panel title="Most urgent" side={<Link to="/payments?status=WAITING">See all {count(d.held + d.blocked)}</Link>}>
         <PaymentTable rows={d.urgent} empty="Nothing is waiting. Every payment has been handled." />

@@ -4,7 +4,7 @@ AI-powered adaptive payment firewall for detecting suspicious payments and invoi
 College mini project, CSE (Data Science), Acharya Institute of Technology.
 
 ## Status
-Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history), PostgreSQL schema, column mapping for other companies' CSV files, feature extraction (35 facts per payment), rule-based detection, two ML models (Isolation Forest and XGBoost), the 0-100 risk score with Approve, Hold and Block, explanations, What-If, policy replay, the trusted-channel check, poison-safe learning, and the backend (REST API, payment firewall, human review, audit log), and the website.
+Done: synthetic dataset (including odd-hour requests, slowly rising invoices and vendor contact history), PostgreSQL schema, column mapping for other companies' CSV files, feature extraction (35 facts per payment), rule-based detection, two ML models (Isolation Forest and XGBoost), the 0-100 risk score with Approve, Hold and Block, explanations, What-If, policy replay, the trusted-channel check, poison-safe learning, and the backend (REST API, payment firewall, human review, audit log), reading invoices from a PDF or photo, a demo bank that pays only what AegisPay allows, and the website.
 
 ## Run
 These steps rebuild the data and results. To just use the app, go to "Start the app".
@@ -59,11 +59,30 @@ pip install -r requirements.txt
 python -m backend.setup
 python -m uvicorn backend.api:app
 ```
-Then open http://localhost:8000. The setup asks for your PostgreSQL password, prepares everything, and prints the two logins
-(`admin` and `reviewer`) once. After that, only the last command is needed. To start again with fresh data and new logins,
+Then open http://localhost:8000. The setup asks for your PostgreSQL password, prepares everything, and prints three logins
+(`clerk1`, `clerk2` and `manager`) once. After that, only the last command is needed. To start again with fresh data and new logins,
 run `python -m backend.setup --reset`. Every API call is listed at http://localhost:8000/docs.
 
-No real money moves: "RELEASED" is only a status in the database.
+### Who can do what
+| Payment | Who can review it |
+|---|---|
+| Approved | No review needed: a clerk clicks Pay |
+| On hold | The other clerk or the manager, never the person who entered it |
+| Blocked | Only the manager, and never a payment the manager entered |
+
+No real money moves. The bank is a demo inside this app.
+
+### Try it with the sample bills
+Upload these on the "New payment" page, compare the form with the bill, tick the box and check the payment:
+
+| File in `samples/` | Expected |
+|---|---|
+| `1-honest.pdf` | Approved. Pay it, then upload it again: blocked as a duplicate |
+| `2-honest-photo.jpg` | Approved, read from a photo |
+| `3-price-too-high.pdf` | Held: 30% above the agreed price |
+| `4-changed-bank-account.pdf` | Held: the account is not on record |
+
+The bills are made up and match the data that `backend.setup` creates.
 
 The built website is in `frontend/dist`. Only if you change `frontend/src` do you need Node.js 22 or newer:
 run `npm install` and `npm run build` inside `frontend`.
@@ -73,6 +92,15 @@ Backend tests need a second database that may be wiped:
 createdb aegis_test
 AEGIS_TEST_DB=postgresql://localhost/aegis_test python -m pytest
 ```
+
+## Test the bill reader
+```bash
+pip install -r requirements-dev.txt
+python data/evaluate_bills.py 6      # slow: photos are read on the CPU
+python data/make_bills.py            # makes the sample bills again
+```
+It is measured on bill designs made for this project, so expect more mistakes on other companies' bills.
+A clerk must compare every field with the bill before a payment can be checked.
 
 ## Try a policy on past payments
 ```bash

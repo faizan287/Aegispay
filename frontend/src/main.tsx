@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { HashRouter, Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { api, token, type User } from "./api";
 import { AuditPage } from "./pages/Audit";
+import { BankPage } from "./pages/Bank";
 import { DashboardPage } from "./pages/Dashboard";
 import { ImportPage } from "./pages/Import";
 import { LoginPage } from "./pages/Login";
@@ -39,12 +40,13 @@ function App() {
         <nav>
           <NavLink to="/" end>Overview</NavLink>
           <NavLink to="/payments">Payments</NavLink>
-          <NavLink to="/new">Check an invoice</NavLink>
+          <NavLink to="/new">New payment</NavLink>
+          <NavLink to="/bank">Demo bank</NavLink>
           <NavLink to="/import">Import a file</NavLink>
           <NavLink to="/policy">Policy</NavLink>
           <NavLink to="/audit">Audit log</NavLink>
         </nav>
-        <div className="who"><span>{user.username} · {user.role.toLowerCase()}</span><button className="plain" onClick={logout}>Log out</button></div>
+        <div className="who"><span>{user.username}{user.role.toLowerCase() !== user.username && ` · ${user.role.toLowerCase()}`}</span><button className="plain" onClick={logout}>Log out</button></div>
       </header>
       <main>
         <Routes>
@@ -52,6 +54,7 @@ function App() {
           <Route path="/payments" element={<PaymentsPage />} />
           <Route path="/payments/:id" element={<PaymentPage user={user} />} />
           <Route path="/new" element={<NewPaymentPage />} />
+          <Route path="/bank" element={<BankPage />} />
           <Route path="/import" element={<ImportPage />} />
           <Route path="/policy" element={<PolicyPage user={user} />} />
           <Route path="/audit" element={<AuditPage />} />

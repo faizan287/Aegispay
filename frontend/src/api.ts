@@ -1,13 +1,13 @@
 // Everything the website knows about the backend.
-export type Status = "PENDING" | "HELD" | "BLOCKED" | "RELEASED" | "REJECTED";
+export type Status = "PENDING" | "HELD" | "BLOCKED" | "RELEASED" | "REJECTED" | "PAID";
 export type Decision = "APPROVE" | "HOLD" | "BLOCK";
-export type User = { user_id: number; username: string; role: "REVIEWER" | "ADMIN" };
+export type User = { user_id: number; username: string; role: "CLERK" | "MANAGER" };
 export type Row = {
   payment_id: string; amount: number; requested_at: string; status: Status; invoice_number: string;
   vendor_id: string; vendor_name: string; risk_score: number | null; decision: Decision | null; summary: string | null;
 };
 export type Dashboard = {
-  assessed: number; released: number; held: number; blocked: number; rejected: number; money_waiting: number; money_rejected: number;
+  assessed: number; released: number; paid: number; money_ready: number; held: number; blocked: number; rejected: number; money_waiting: number; money_rejected: number;
   imported: number; by_day: { day: string; decision: Decision; n: number }[]; reasons: { rule: string; n: number }[]; urgent: Row[]; model_version: string | null;
 };
 export type Push = { fact: string; text: string; push: number };
@@ -15,7 +15,7 @@ export type Contact = { contact_id: string; channel: "PHONE" | "EMAIL"; value: s
 export type Check = { id: string; label: string; needs_contact: boolean; relevant: boolean };
 export type AuditEntry = { audit_id: number; payment_id: string | null; event: string; actor: string; details: Record<string, unknown>; created_at: string; row_hash: string };
 export type Policy = Record<string, number>;
-export type Bank = { account_id: string; account_number: string; ifsc: string; added_at: string; verified_at: string | null };
+export type Account = { account_id: string; account_number: string; ifsc: string; added_at: string; verified_at: string | null };
 export type Order = { po_id: string; item: string; quantity: number; unit_price: number; approved_amount: number; order_date: string; billed?: number };
 export type Details = {
   payment: {
@@ -30,11 +30,19 @@ export type Details = {
       fraud?: { probability: number; raises: Push[]; lowers: Push[] }; unusual?: { score: number; because: string[] };
     };
   };
-  contacts: Contact[]; purchase_order: Order | null; bank_accounts: Bank[]; audit: AuditEntry[];
+  bill: null | { document_id: number; filename: string }; transfer: null | { transfer_id: string; paid_at: string };
+  contacts: Contact[]; purchase_order: Order | null; bank_accounts: Account[]; audit: AuditEntry[];
   history: { payment_id: string; amount: number; requested_at: string; status: Status }[];
   factors?: { rule: string; points: number; minimum_decision: Decision | null; reason: string }[];
   checks?: Check[]; policy?: Policy;
   reviews?: { review_id: number; username: string; decision: "APPROVE" | "REJECT"; comments: string; reviewed_at: string }[];
+};
+export type Read = { value: string | number | null; status: "good" | "check" | "missing"; note: string };
+export type Bill = { document_id: number; filename: string; how: "text" | "ocr"; fields: Record<string, Read>; already_used_for: string[] };
+export type Bank = {
+  balance: number; paid: number; total: number;
+  transfers: { transfer_id: string; payment_id: string; vendor_name: string; account_number: string; ifsc: string; amount: number; paid_at: string; username: string | null }[];
+  refused: { audit_id: number; payment_id: string; actor: string; details: { reason: string }; created_at: string }[];
 };
 type Result = { score: number; decision: Decision };
 export type Simulation = { before: Result; after: Result; diff: { score_change: number; settled: string[]; new: string[] } };
@@ -44,7 +52,7 @@ export type Outcome = {
 };
 export type Replay = { old: Outcome; new: Outcome; stricter: string[]; looser: string[]; outcomes_known: number };
 export type Vendor = { vendor_id: string; vendor_name: string; category: string };
-export type VendorDetails = Vendor & { kyc_verified: boolean; bank_accounts: Bank[]; purchase_orders: Order[] };
+export type VendorDetails = Vendor & { kyc_verified: boolean; bank_accounts: Account[]; purchase_orders: Order[] };
 export type Suggestion = { field: string; required: boolean; status: "confident" | "review" | "missing"; column: string | null; example: string | null };
 export type ImportResult = {
   accepted: number; rejected: number; reject_reasons: Record<string, number>; decisions: Partial<Record<Decision, number>>;
@@ -60,12 +68,13 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   try {
     r = await fetch("/api" + path, {
       method: body === undefined ? "GET" : "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + (token.get() ?? "") },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { "Content-Type": body instanceof Blob ? "application/octet-stream" : "application/json", Authorization: "Bearer " + (token.get() ?? "") },
+      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     throw new Error("The server is not answering. Check that the backend is running.");
   }
+  if (r.ok && r.headers.get("Content-Type")?.startsWith("image/")) return (await r.blob()) as T;
   const data = await r.json().catch(() => null);
   if (r.ok) return data as T;
   if (r.status === 401 && path !== "/login" && token.get()) {

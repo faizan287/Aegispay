@@ -8,7 +8,7 @@ from datetime import datetime
 import pandas as pd
 from psycopg.types.json import Jsonb
 
-from aegispay import channels, replay, whatif
+from aegispay import bills, channels, replay, whatif
 from aegispay.explain import explain
 from aegispay.features import MEANING, build
 from aegispay.risk import POLICY, assess
@@ -109,8 +109,8 @@ def check_policy(change):
 
 
 def change_policy(cur, user, change, reason):
-    if user["role"] != "ADMIN":
-        raise Refused("Only an admin can change the policy.", 403)
+    if user["role"] != "MANAGER":
+        raise Refused("Only the manager can change the policy.", 403)
     _, old = policy(cur)
     new = old | change
     check_policy(new)
@@ -185,6 +185,7 @@ def submit(cur, user, p, model, version, now=None):
         raise Refused("Unknown vendor.", 422)
     if p.get("po_id") and not one(cur, "SELECT 1 AS x FROM purchase_orders WHERE po_id = %s", p["po_id"]):
         raise Refused("This purchase order does not exist.", 422)
+    doc = bill_for(cur, p)
     cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (p["vendor_id"],))    # two copies sent at once must see each other
     now = now or datetime.now()
     n = one(cur, "SELECT nextval('new_ids') AS n")["n"]
@@ -193,9 +194,95 @@ def submit(cur, user, p, model, version, now=None):
                  p["invoice_date"], p["due_date"], now))
     cur.execute("INSERT INTO payments VALUES (%s,%s,%s,%s,%s,%s,'PENDING',%s)",
                 (f"P{n}", f"I{n}", p["payment_amount"], p["destination_account"], p["destination_ifsc"], now, user["user_id"]))
-    audit(cur, "SUBMITTED", user["username"], {k: str(v) for k, v in p.items() if v is not None}, f"P{n}")
+    said = {k: str(v) for k, v in p.items() if v is not None and k not in ("document_id", "verified")}
+    if doc:
+        cur.execute("UPDATE documents SET payment_id = %s WHERE document_id = %s", (f"P{n}", doc["document_id"]))
+        said |= {"bill": doc["filename"], "bill_sha256": doc["sha256"], "changed_from_bill": changed(doc["suggested"], p)}
+    audit(cur, "SUBMITTED", user["username"], said, f"P{n}")
     assess_payment(cur, f"P{n}", model, version, "AegisPay")
     return f"P{n}"
+
+
+# ---------- bills ----------
+MAX_BILL = 10_000_000
+
+
+def read_bill(cur, user, data, filename):
+    """Read an uploaded bill, keep it, and return suggestions for the form. Nothing is submitted here."""
+    if not data or len(data) > MAX_BILL:
+        raise Refused("The file is empty." if not data else "The file is over 10 MB.", 422)
+    try:
+        boxes, preview, how = bills.read(data)
+    except bills.UnreadableBill as e:
+        raise Refused(str(e), 422) from e
+    found = bills.suggest(boxes, [(v["vendor_id"], v["vendor_name"]) for v in rows(cur, "SELECT vendor_id, vendor_name FROM vendors")])
+    digest = hashlib.sha256(data).hexdigest()
+    used = [r["payment_id"] for r in rows(cur, "SELECT payment_id FROM documents WHERE sha256 = %s AND payment_id IS NOT NULL ORDER BY document_id", digest)]
+    d = one(cur, "INSERT INTO documents (filename, sha256, content, preview, suggested, uploaded_by) VALUES (%s,%s,%s,%s,%s,%s) RETURNING document_id",
+            filename, digest, data, preview, Jsonb(found), user["user_id"])
+    return {"document_id": d["document_id"], "filename": filename, "how": how, "fields": found, "already_used_for": used}
+
+
+def bill_for(cur, p):
+    """The uploaded bill behind this form, only if the clerk says it was compared with the form."""
+    if not p.get("document_id"):
+        return None
+    if not p.get("verified"):
+        raise Refused("Compare every field with the bill and tick the box first.", 422)
+    d = one(cur, "SELECT document_id, payment_id, filename, sha256, suggested FROM documents WHERE document_id = %s FOR UPDATE", p["document_id"])
+    if not d:
+        raise Refused("This bill was not found. Upload it again.", 422)
+    if d["payment_id"]:
+        raise Refused(f"This upload was already used for {d['payment_id']}.")
+    return d
+
+
+def changed(suggested, p):
+    """{field: [read from the bill, entered by the clerk]} where the two differ."""
+    out = {}
+    for f, s in suggested.items():
+        a, b = s["value"], p.get(f)
+        same = str(a) == str(b) if not isinstance(a, (int, float)) or b is None else abs(float(a) - float(b)) < .005
+        if a is not None and not same:
+            out[f] = [str(a), None if b is None else str(b)]
+    return out
+
+
+def bill_image(cur, document_id):
+    d = one(cur, "SELECT preview FROM documents WHERE document_id = %s", document_id)
+    if not d:
+        raise Refused("This bill was not found.", 404)
+    return bytes(d["preview"])
+
+
+# ---------- the demo bank ----------
+OPENING_BALANCE = 200_000_000
+WHY_NOT = {"HELD": "AegisPay has paused this payment. Another clerk or the manager must review it first.",
+           "BLOCKED": "AegisPay has blocked this payment. Only the manager can release it.",
+           "REJECTED": "This payment was rejected and will not be paid.", "PAID": "This payment has already been paid."}
+
+
+def pay(cur, user, payment_id):
+    """Send the money. Returns (transfer, None) or (None, reason). A refusal is recorded too, so it must not raise."""
+    p = payment(cur, payment_id, lock=True)
+    if p["status"] != "RELEASED":
+        reason = WHY_NOT.get(p["status"], "AegisPay has not checked this payment yet.")
+        audit(cur, "PAY_REFUSED", user["username"], {"status": p["status"], "reason": reason}, payment_id)
+        return None, reason
+    t = one(cur, """INSERT INTO bank_transfers (transfer_id, payment_id, account_number, ifsc, amount, paid_by)
+                    VALUES ('UTR' || nextval('transfer_ids'), %s, %s, %s, %s, %s) RETURNING *""",
+            payment_id, p["destination_account"], p["destination_ifsc"], p["amount"], user["user_id"])
+    audit(cur, "PAID", user["username"], {"transfer_id": t["transfer_id"], "amount": str(p["amount"]), "account": p["destination_account"]}, payment_id)
+    return t, None
+
+
+def bank(cur, page=1, size=25):
+    n = one(cur, "SELECT count(*) AS n, coalesce(sum(amount), 0) AS paid FROM bank_transfers")
+    return {"balance": OPENING_BALANCE - n["paid"], "paid": n["paid"], "total": n["n"], "page": page,
+            "transfers": rows(cur, """SELECT t.*, v.vendor_name, u.username FROM bank_transfers t JOIN payments USING (payment_id) JOIN invoices USING (invoice_id)
+                                      JOIN vendors v USING (vendor_id) LEFT JOIN users u ON u.user_id = t.paid_by ORDER BY paid_at DESC, transfer_id DESC LIMIT %s OFFSET %s""",
+                              size, (page - 1) * size),
+            "refused": rows(cur, "SELECT audit_id, payment_id, actor, details, created_at FROM audit_log WHERE event = 'PAY_REFUSED' ORDER BY audit_id DESC LIMIT 10")}
 
 
 # ---------- looking at a payment ----------
@@ -236,6 +323,8 @@ def details(cur, payment_id):
            "history": rows(cur, """SELECT p.payment_id, p.amount, p.requested_at, p.status FROM payments p JOIN invoices i USING (invoice_id)
                                    WHERE vendor_id = %s AND requested_at <= %s ORDER BY requested_at DESC LIMIT 30""", p["vendor_id"], p["requested_at"]),
            "bank_accounts": rows(cur, "SELECT * FROM vendor_bank_accounts WHERE vendor_id = %s AND added_at <= %s ORDER BY added_at", p["vendor_id"], p["requested_at"]),
+           "bill": one(cur, "SELECT document_id, filename, suggested FROM documents WHERE payment_id = %s", payment_id),
+           "transfer": one(cur, "SELECT transfer_id, paid_at FROM bank_transfers WHERE payment_id = %s", payment_id),
            "audit": rows(cur, "SELECT * FROM audit_log WHERE payment_id = %s ORDER BY audit_id", payment_id)}
     if a:
         facts = facts_from_json(a["facts"])
@@ -308,8 +397,8 @@ def review(cur, user, payment_id, decision, comments, checks, contact_id):
         raise Refused(f"Unknown checks: {sorted(unknown)}", 422)
     contact = None
     if decision == "APPROVE":
-        if p["status"] == "BLOCKED" and user["role"] != "ADMIN":
-            raise Refused("Only an admin can release a blocked payment.", 403)
+        if p["status"] == "BLOCKED" and user["role"] != "MANAGER":
+            raise Refused("Only the manager can release a blocked payment.", 403)
         if "bank_confirmed" in whatif.relevant(facts_from_json(a["facts"])):
             if "bank_confirmed" not in checks or not contact_id:
                 raise Refused("The bank account is in doubt. Confirm it with the vendor through a safe contact before releasing this payment.")
@@ -327,7 +416,8 @@ def review(cur, user, payment_id, decision, comments, checks, contact_id):
 
 # ---------- lists ----------
 def dashboard(cur):
-    n = one(cur, f"""SELECT count(*) AS assessed, count(*) FILTER (WHERE p.status = 'RELEASED') AS released, count(*) FILTER (WHERE p.status = 'HELD') AS held,
+    n = one(cur, f"""SELECT count(*) AS assessed, count(*) FILTER (WHERE p.status = 'RELEASED') AS released, count(*) FILTER (WHERE p.status = 'PAID') AS paid,
+                       coalesce(sum(p.amount) FILTER (WHERE p.status = 'RELEASED'), 0) AS money_ready, count(*) FILTER (WHERE p.status = 'HELD') AS held,
                        count(*) FILTER (WHERE p.status = 'BLOCKED') AS blocked, count(*) FILTER (WHERE p.status = 'REJECTED') AS rejected,
                        coalesce(sum(p.amount) FILTER (WHERE p.status IN ('HELD','BLOCKED')), 0) AS money_waiting,
                        coalesce(sum(p.amount) FILTER (WHERE p.status = 'REJECTED'), 0) AS money_rejected

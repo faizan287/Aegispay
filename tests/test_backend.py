@@ -19,7 +19,7 @@ from backend import service  # noqa: E402
 from backend.seed import seed  # noqa: E402
 from tests.conftest import DATA  # noqa: E402
 
-PW = {"admin": "admin-test-pw", "reviewer": "reviewer-test-pw"}
+PW = {"manager": "manager-test-pw", "clerk1": "clerk1-test-pw", "clerk2": "clerk2-test-pw"}
 
 
 @pytest.fixture(scope="module")
@@ -86,50 +86,50 @@ def test_login_is_required_everywhere(client):
         for m in methods:
             if path not in open_paths:
                 seen += 1
-                assert client.request(m, path.replace("{payment_id}", "P1").replace("{vendor_id}", "V1")).status_code == 401, path
-    assert seen >= 14
-    assert client.post("/api/login", json={"username": "admin", "password": "nope"}).status_code == 401
+                assert client.request(m, path.replace("{payment_id}", "P1").replace("{document_id}", "1").replace("{vendor_id}", "V1")).status_code == 401, path
+    assert seen >= 18
+    assert client.post("/api/login", json={"username": "manager", "password": "nope"}).status_code == 401
 
 
 def test_passwords_and_tokens_are_not_stored_readable(as_):
     dump = str(sql("SELECT * FROM users")) + str(sql("SELECT * FROM sessions"))
-    assert not any(p in dump for p in PW.values()) and as_["admin"]["Authorization"][7:] not in dump
+    assert not any(p in dump for p in PW.values()) and as_["manager"]["Authorization"][7:] not in dump
 
 
 def test_honest_payment_is_released_and_logged(client, as_, new_vendor):
-    d = send(client, as_["reviewer"], new_vendor[2])
+    d = send(client, as_["clerk1"], new_vendor[2])
     assert d["payment"]["status"] == "RELEASED" and d["assessment"]["decision"] == "APPROVE", d["assessment"]["explanation"]
     assert [a["event"] for a in d["audit"]] == ["SUBMITTED", "ASSESSED"]
 
 
-def test_duplicate_is_blocked_and_only_admin_can_release(client, as_, new_vendor):
-    send(client, as_["reviewer"], new_vendor[2])
-    d = send(client, as_["reviewer"], new_vendor[2])
+def test_duplicate_is_blocked_and_only_the_manager_can_release(client, as_, new_vendor):
+    send(client, as_["clerk1"], new_vendor[2])
+    d = send(client, as_["clerk1"], new_vendor[2])
     pid = d["payment"]["payment_id"]
     assert d["payment"]["status"] == "BLOCKED"
     ok = {"decision": "APPROVE", "comments": "Two separate deliveries", "checks": ["not_a_duplicate"]}
-    other = send(client, as_["admin"], new_vendor[2])["payment"]["payment_id"]          # not the reviewer's own payment
-    r = client.post(f"/api/payments/{other}/review", json=ok, headers=as_["reviewer"])
-    assert r.status_code == 403 and "Only an admin" in r.json()["detail"]
-    r = client.post(f"/api/payments/{pid}/review", json=ok, headers=as_["admin"])
+    other = send(client, as_["manager"], new_vendor[2])["payment"]["payment_id"]          # not the reviewer's own payment
+    r = client.post(f"/api/payments/{other}/review", json=ok, headers=as_["clerk1"])
+    assert r.status_code == 403 and "Only the manager" in r.json()["detail"]
+    r = client.post(f"/api/payments/{pid}/review", json=ok, headers=as_["manager"])
     assert r.status_code == 200 and r.json()["payment"]["status"] == "RELEASED"
-    assert client.post(f"/api/payments/{pid}/review", json=ok, headers=as_["admin"]).status_code == 409
+    assert client.post(f"/api/payments/{pid}/review", json=ok, headers=as_["manager"]).status_code == 409
 
 
 def test_two_copies_sent_together_cannot_both_pass(client, as_, new_vendor):
     with ThreadPoolExecutor(2) as pool:
-        got = list(pool.map(lambda _: send(client, as_["reviewer"], new_vendor[2])["payment"]["status"], range(2)))
+        got = list(pool.map(lambda _: send(client, as_["clerk1"], new_vendor[2])["payment"]["status"], range(2)))
     assert sorted(got) == ["BLOCKED", "RELEASED"]
 
 
 def test_takeover_needs_the_safe_contact(client, as_, new_vendor):
     v, n, body = new_vendor
-    d = send(client, as_["reviewer"], takeover(v, n, body))
+    d = send(client, as_["clerk1"], takeover(v, n, body))
     url = f"/api/payments/{d['payment']['payment_id']}"
     assert d["payment"]["status"] in ("HELD", "BLOCKED")
     assert {c["value"]: c["safe"] for c in d["contacts"]} == {"old": True, "attacker": False}
     say = dict(decision="APPROVE", comments="Vendor confirmed it")
-    admin = as_["admin"]
+    admin = as_["manager"]
     assert client.post(url + "/review", json=say, headers=admin).status_code == 409
     r = client.post(url + "/review", json=say | dict(checks=["bank_confirmed"], contact_id=f"{n}2"), headers=admin)
     assert r.status_code == 409 and "cannot be used" in r.json()["detail"]
@@ -144,8 +144,8 @@ def test_takeover_needs_the_safe_contact(client, as_, new_vendor):
 
 def test_nobody_reviews_their_own_payment(client, as_, new_vendor):
     v, n, body = new_vendor
-    pid = send(client, as_["admin"], takeover(v, n, body))["payment"]["payment_id"]
-    r = client.post(f"/api/payments/{pid}/review", json=dict(decision="REJECT", comments="Looks wrong"), headers=as_["admin"])
+    pid = send(client, as_["manager"], takeover(v, n, body))["payment"]["payment_id"]
+    r = client.post(f"/api/payments/{pid}/review", json=dict(decision="REJECT", comments="Looks wrong"), headers=as_["manager"])
     assert r.status_code == 403
 
 
@@ -160,6 +160,101 @@ def test_database_itself_refuses_a_bypass(client, attack, message):
         sql(attack, pid)
 
 
+def upload(client, who, data, name="bill.pdf"):
+    return client.post(f"/api/bills?filename={name}", content=data, headers=who | {"Content-Type": "application/octet-stream"})
+
+
+def a_bill(n, **more):
+    from data.make_bills import pdf
+    day = pd.Timestamp.now()
+    return pdf(dict(vendor=f"Test {n}", invoice_number=f"NEW-{n}", po_id=f"PO{n}", item="Test item", quantity=10, unit_price=1000.0, invoice_amount=10000.0,
+                    invoice_date=day, due_date=day + pd.Timedelta(days=30), account=f"99{n}0000", ifsc="TEST0000001") | more)
+
+
+def test_paying_follows_the_firewall(client, as_, new_vendor):
+    v, n, body = new_vendor
+    pid = send(client, as_["clerk1"], body)["payment"]["payment_id"]
+    before = client.get("/api/bank", headers=as_["clerk1"]).json()["balance"]
+    d = client.post(f"/api/payments/{pid}/pay", headers=as_["clerk1"])
+    assert d.status_code == 200 and d.json()["payment"]["status"] == "PAID" and d.json()["transfer"]["transfer_id"].startswith("UTR")
+    assert before - client.get("/api/bank", headers=as_["clerk1"]).json()["balance"] == 10000
+    again = client.post(f"/api/payments/{pid}/pay", headers=as_["clerk1"])
+    assert again.status_code == 409 and "already been paid" in again.json()["detail"]
+
+
+def test_a_stopped_payment_is_paid_only_after_the_right_person_releases_it(client, as_, new_vendor):
+    v, n, body = new_vendor
+    pid = send(client, as_["clerk1"], body | dict(unit_price="1300", invoice_amount="13000", payment_amount="13000"))["payment"]["payment_id"]
+    status = client.get(f"/api/payments/{pid}", headers=as_["clerk1"]).json()["payment"]["status"]
+    assert status == "HELD"
+    r = client.post(f"/api/payments/{pid}/pay", headers=as_["manager"])
+    assert r.status_code == 409 and "paused" in r.json()["detail"]
+    log = client.get(f"/api/payments/{pid}", headers=as_["clerk1"]).json()["audit"]
+    assert log[-1]["event"] == "PAY_REFUSED" and log[-1]["actor"] == "manager"              # the attempt stays on record
+    ok = dict(decision="APPROVE", comments="Price rise confirmed by buyer", checks=["order_corrected"])
+    assert client.post(f"/api/payments/{pid}/review", json=ok, headers=as_["clerk1"]).status_code == 403
+    assert client.post(f"/api/payments/{pid}/review", json=ok, headers=as_["clerk2"]).status_code == 200
+    assert client.post(f"/api/payments/{pid}/pay", headers=as_["clerk1"]).json()["payment"]["status"] == "PAID"
+
+
+def test_double_click_on_pay_pays_once(client, as_, new_vendor):
+    pid = send(client, as_["clerk1"], new_vendor[2])["payment"]["payment_id"]
+    with ThreadPoolExecutor(3) as pool:
+        codes = sorted(pool.map(lambda _: client.post(f"/api/payments/{pid}/pay", headers=as_["clerk1"]).status_code, range(3)))
+    assert codes == [200, 409, 409] and sql("SELECT count(*) FROM bank_transfers WHERE payment_id = %s", pid)[0][0] == 1
+
+
+def test_the_bank_itself_refuses(client, as_, new_vendor):
+    held = sql("SELECT payment_id, destination_account, destination_ifsc, amount FROM payments WHERE status = 'HELD' LIMIT 1")[0]
+    add = "INSERT INTO bank_transfers (transfer_id, payment_id, account_number, ifsc, amount) VALUES ('X', %s, %s, %s, %s)"
+    with pytest.raises(psycopg.Error, match="not released"):
+        sql(add, *held)
+    with pytest.raises(psycopg.Error, match="only the bank"):
+        sql("UPDATE payments SET status = 'PAID' WHERE payment_id = %s", held[0])
+    d = send(client, as_["clerk1"], new_vendor[2])["payment"]
+    for change in ((d["destination_account"], 1), ("ATTACKER", d["amount"])):
+        with pytest.raises(psycopg.Error, match="not the payment that was checked"):
+            sql(add, d["payment_id"], change[0], d["destination_ifsc"], change[1])
+    with pytest.raises(psycopg.Error, match="only the bank"):
+        sql("UPDATE payments SET status = 'PAID' WHERE payment_id = %s", d["payment_id"])
+    assert client.post(f"/api/payments/{d['payment_id']}/pay", headers=as_["clerk1"]).status_code == 200
+    for query in ("UPDATE bank_transfers SET amount = 1 WHERE payment_id = %s", "DELETE FROM bank_transfers WHERE payment_id = %s"):
+        with pytest.raises(psycopg.Error, match="a transfer cannot be changed"):
+            sql(query, d["payment_id"])
+
+
+def test_bill_fills_the_form_but_a_clerk_must_verify(client, as_, new_vendor):
+    v, n, body = new_vendor
+    sql("UPDATE vendors SET vendor_name = %s WHERE vendor_id = %s", f"Test {n}", v)
+    data = a_bill(n)
+    r = upload(client, as_["clerk1"], data)
+    assert r.status_code == 201, r.text
+    got = {k: f["value"] for k, f in r.json()["fields"].items()}
+    assert got["vendor_id"] == v and got["po_id"] == f"PO{n}" and got["invoice_amount"] == 10000 and got["destination_account"] == f"99{n}0000"
+    doc = r.json()["document_id"]
+    assert client.get(f"/api/bills/{doc}/image", headers=as_["clerk1"]).content[:4] == b"\x89PNG"
+    assert sql("SELECT count(*) FROM payments p JOIN invoices i USING (invoice_id) WHERE invoice_number = %s", f"NEW-{n}")[0][0] == 0     # reading submits nothing
+    form = body | dict(document_id=doc)
+    r = client.post("/api/payments", json=form, headers=as_["clerk1"])
+    assert r.status_code == 422 and "Compare every field" in r.json()["detail"]
+    d = send(client, as_["clerk1"], form | dict(verified=True))
+    assert d["bill"]["document_id"] == doc
+    assert d["audit"][0]["details"]["changed_from_bill"] == {"destination_account": [f"99{n}0000", f"OLD{n}"], "due_date": [got["due_date"], body["due_date"]]}
+    assert client.post("/api/payments", json=form | dict(verified=True), headers=as_["clerk1"]).status_code == 409
+    assert upload(client, as_["clerk2"], data).json()["already_used_for"] == [d["payment"]["payment_id"]]
+
+
+def test_files_that_are_not_bills(client, as_):
+    from PIL import Image
+    import io
+    blank = io.BytesIO()
+    Image.new("RGB", (300, 300), "white").save(blank, "PNG")
+    for data in (b"", b"hello", b"%PDF-1.4 broken", b"<svg onload=alert(1)>", blank.getvalue()):
+        r = upload(client, as_["clerk1"], data)
+        assert r.status_code == 422, (data[:10], r.text)
+    assert client.get("/api/bills/999999/image", headers=as_["clerk1"]).status_code == 404
+
+
 def test_a_failed_request_leaves_nothing_behind(client, as_, new_vendor, monkeypatch):
     count = lambda: sql("SELECT (SELECT count(*) FROM payments), (SELECT count(*) FROM invoices), (SELECT count(*) FROM audit_log)")  # noqa: E731
     before = count()
@@ -167,28 +262,28 @@ def test_a_failed_request_leaves_nothing_behind(client, as_, new_vendor, monkeyp
     def boom(*a, **k):
         raise service.Refused("broken on purpose")
     monkeypatch.setattr(service, "assess_payment", boom)
-    assert client.post("/api/payments", json=new_vendor[2], headers=as_["admin"]).status_code == 409
+    assert client.post("/api/payments", json=new_vendor[2], headers=as_["manager"]).status_code == 409
     assert count() == before
 
 
 def test_bad_input_is_refused(client, as_, new_vendor):
     for bad in (dict(payment_amount="-5"), dict(vendor_id="NOPE"), dict(po_id="NOPE"), dict(due_date="2001-01-01"), dict(quantity=0)):
-        assert client.post("/api/payments", json=new_vendor[2] | bad, headers=as_["admin"]).status_code == 422, bad
+        assert client.post("/api/payments", json=new_vendor[2] | bad, headers=as_["manager"]).status_code == 422, bad
 
 
 def test_policy_rights_validation_and_replay(client, as_):
     ask = dict(changes={"po_tolerance_pct": 8}, reason="Freight costs went up")
-    assert client.post("/api/policy", json=ask, headers=as_["reviewer"]).status_code == 403
+    assert client.post("/api/policy", json=ask, headers=as_["clerk1"]).status_code == 403
     for bad in ({"hold_from": 90}, {"po_tolerance_pct": -1}, {"nonsense": 1}, {"fraud_hold": 3}):
-        assert client.post("/api/policy", json=ask | dict(changes=bad), headers=as_["admin"]).status_code == 422, bad
-    same = client.post("/api/policy/replay", json={"changes": {}}, headers=as_["reviewer"]).json()
+        assert client.post("/api/policy", json=ask | dict(changes=bad), headers=as_["manager"]).status_code == 422, bad
+    same = client.post("/api/policy/replay", json={"changes": {}}, headers=as_["clerk1"]).json()
     assert same["old"] == same["new"]
     assert 0 < same["outcomes_known"] < same["old"]["payments"]          # payments entered in the app have no known answer
     assert same["old"]["fraud_stopped"] + same["old"]["fraud_missed"] + same["old"]["honest_delayed"] <= same["outcomes_known"]
-    r = client.post("/api/policy/replay", json={"changes": {"hold_from": 15, "approval_limit": 60000}}, headers=as_["reviewer"])
+    r = client.post("/api/policy/replay", json={"changes": {"hold_from": 15, "approval_limit": 60000}}, headers=as_["clerk1"])
     assert r.status_code == 200 and r.json()["new"]["approved"] < r.json()["old"]["approved"]
-    old = client.get("/api/policy", headers=as_["admin"]).json()
-    new = client.post("/api/policy", json=ask, headers=as_["admin"]).json()
+    old = client.get("/api/policy", headers=as_["manager"]).json()
+    new = client.post("/api/policy", json=ask, headers=as_["manager"]).json()
     assert new["policy_id"] == old["policy_id"] + 1 and new["settings"]["po_tolerance_pct"] == 8
 
 
@@ -207,9 +302,9 @@ def test_live_facts_equal_batch_facts(client):
 
 
 def test_lists_and_dashboard(client, as_):
-    h = as_["reviewer"]
+    h = as_["clerk1"]
     d = client.get("/api/dashboard", headers=h).json()
-    assert d["assessed"] == d["released"] + d["held"] + d["blocked"] + d["rejected"]
+    assert d["assessed"] == d["released"] + d["paid"] + d["held"] + d["blocked"] + d["rejected"]
     w = client.get("/api/payments?status=WAITING", headers=h).json()
     scores = [i["risk_score"] for i in w["items"]]
     assert w["total"] == d["held"] + d["blocked"] and scores == sorted(scores, reverse=True)
@@ -219,20 +314,20 @@ def test_lists_and_dashboard(client, as_):
 
 def test_importing_another_companys_file(client, as_):
     text = "Supplier No,Bill No,Bill Date,Bill Amt\n" + "\n".join(f"S1,B-{i},2025-01-{i + 1:02d},{1000 + i}" for i in range(9)) + "\nS1,B-3,2025-01-20,1003\nS1,B-50,2025-01-21,abc\n"
-    s = client.post("/api/import/suggest", json={"text": text}, headers=as_["reviewer"]).json()
+    s = client.post("/api/import/suggest", json={"text": text}, headers=as_["clerk1"]).json()
     assert s["rows"] == 11 and "Bill Amt" in s["columns"]
     m = {"vendor_id": "Supplier No", "invoice_number": "Bill No", "invoice_date": "Bill Date", "amount": "Bill Amt"}
     before = sql("SELECT count(*) FROM invoices")
-    r = client.post("/api/import/assess", json={"text": text, "mapping": m}, headers=as_["reviewer"])
+    r = client.post("/api/import/assess", json={"text": text, "mapping": m}, headers=as_["clerk1"])
     assert r.status_code == 200, r.text
     r = r.json()
     assert r["accepted"] == 10 and r["rejected"] == 1 and r["decisions"].get("BLOCK") == 1 and r["items"][0]["decision"] == "BLOCK"
     assert sql("SELECT count(*) FROM invoices") == before
-    assert client.post("/api/import/assess", json={"text": text, "mapping": {}}, headers=as_["reviewer"]).status_code == 422
+    assert client.post("/api/import/assess", json={"text": text, "mapping": {}}, headers=as_["clerk1"]).status_code == 422
 
 
 def test_logout_and_lockout(client):
-    t = client.post("/api/login", json={"username": "reviewer", "password": PW["reviewer"]}).json()["token"]
+    t = client.post("/api/login", json={"username": "clerk1", "password": PW["clerk1"]}).json()["token"]
     h = {"Authorization": "Bearer " + t}
     assert client.get("/api/me", headers=h).status_code == 200
     client.post("/api/logout", headers=h)
@@ -243,9 +338,9 @@ def test_logout_and_lockout(client):
 
 def test_tampering_is_detected(client, as_):
     """Runs last: it breaks the log on purpose, as someone with full database rights could."""
-    assert client.get("/api/audit/verify", headers=as_["admin"]).json()["intact"]
+    assert client.get("/api/audit/verify", headers=as_["manager"]).json()["intact"]
     sql("ALTER TABLE audit_log DISABLE TRIGGER USER")
     sql("UPDATE audit_log SET actor = 'nobody' WHERE audit_id = (SELECT min(audit_id) + 3 FROM audit_log)")
     sql("ALTER TABLE audit_log ENABLE TRIGGER USER")
-    r = client.get("/api/audit/verify", headers=as_["admin"]).json()
+    r = client.get("/api/audit/verify", headers=as_["manager"]).json()
     assert not r["intact"] and r["broken_entries"]

@@ -62,7 +62,7 @@ CREATE TABLE users (
   user_id        SERIAL PRIMARY KEY,
   username       TEXT NOT NULL UNIQUE,
   password_hash  TEXT NOT NULL,
-  role           TEXT NOT NULL CHECK (role IN ('REVIEWER','ADMIN'))
+  role           TEXT NOT NULL CHECK (role IN ('CLERK','MANAGER'))
 );
 -- Only a hash of the login token is stored, so a stolen database gives nobody a login.
 CREATE TABLE sessions (
@@ -80,7 +80,7 @@ CREATE TABLE payments (
   destination_ifsc    TEXT NOT NULL,
   requested_at   TIMESTAMP NOT NULL,
   status         TEXT NOT NULL DEFAULT 'PENDING'
-                 CHECK (status IN ('PENDING','HELD','BLOCKED','RELEASED','REJECTED')),
+                 CHECK (status IN ('PENDING','HELD','BLOCKED','RELEASED','REJECTED','PAID')),   -- RELEASED = allowed, PAID = the bank sent it
   submitted_by   INTEGER REFERENCES users,
   imported       BOOLEAN NOT NULL DEFAULT FALSE     -- paid before AegisPay was installed; never assessed
 );
@@ -156,6 +156,56 @@ CREATE TABLE known_outcomes (
   source         TEXT NOT NULL
 );
 
+-- The bill the clerk uploaded, kept so a reviewer can look at the original.
+CREATE TABLE documents (
+  document_id    SERIAL PRIMARY KEY,
+  payment_id     TEXT UNIQUE REFERENCES payments,    -- NULL until the clerk has checked and sent the form
+  filename       TEXT NOT NULL,
+  sha256         TEXT NOT NULL,
+  content        BYTEA NOT NULL,
+  preview        BYTEA NOT NULL,                     -- first page as a PNG
+  suggested      JSONB NOT NULL,                     -- what was read, to compare with what the clerk entered
+  uploaded_by    INTEGER NOT NULL REFERENCES users,
+  uploaded_at    TIMESTAMP NOT NULL DEFAULT now()
+);
+CREATE INDEX ON documents (sha256);
+
+-- ---------- The demo bank ----------
+-- It stands in for a real bank: it pays only what the firewall has released, exactly as it was checked, and only once.
+CREATE TABLE bank_transfers (
+  transfer_id    TEXT PRIMARY KEY,
+  payment_id     TEXT NOT NULL UNIQUE REFERENCES payments,
+  account_number TEXT NOT NULL,
+  ifsc           TEXT NOT NULL,
+  amount         NUMERIC(14,2) NOT NULL,
+  paid_by        INTEGER REFERENCES users,
+  paid_at        TIMESTAMP NOT NULL DEFAULT now()
+);
+CREATE SEQUENCE transfer_ids START 700000001;
+
+CREATE FUNCTION bank_check() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE p payments;
+BEGIN
+  SELECT * INTO p FROM payments WHERE payment_id = NEW.payment_id FOR UPDATE;
+  IF p.status IS DISTINCT FROM 'RELEASED' THEN
+    RAISE EXCEPTION 'bank: AegisPay has not released this payment';
+  END IF;
+  IF (NEW.account_number, NEW.ifsc, NEW.amount) IS DISTINCT FROM (p.destination_account, p.destination_ifsc, p.amount) THEN
+    RAISE EXCEPTION 'bank: the transfer is not the payment that was checked';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER bank_check BEFORE INSERT ON bank_transfers FOR EACH ROW EXECUTE FUNCTION bank_check();
+CREATE FUNCTION bank_done() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE payments SET status = 'PAID' WHERE payment_id = NEW.payment_id;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER bank_done AFTER INSERT ON bank_transfers FOR EACH ROW EXECUTE FUNCTION bank_done();
+CREATE FUNCTION bank_final() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'bank: a transfer cannot be changed'; END $$;
+CREATE TRIGGER bank_final BEFORE UPDATE OR DELETE ON bank_transfers FOR EACH ROW EXECUTE FUNCTION bank_final();
+
 -- ---------- The firewall ----------
 -- Enforced by the database itself, so a mistake in the backend cannot let a stopped payment through.
 CREATE FUNCTION firewall() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -172,7 +222,11 @@ BEGIN
      (OLD.payment_id, OLD.invoice_id, OLD.amount, OLD.destination_account, OLD.destination_ifsc, OLD.requested_at, OLD.submitted_by, OLD.imported) THEN
     RAISE EXCEPTION 'firewall: payment details cannot be changed after the request';
   END IF;
-  IF OLD.status IN ('RELEASED','REJECTED') AND NEW.status <> OLD.status THEN
+  IF NEW.status = 'PAID' AND OLD.status <> 'PAID'
+     AND (OLD.status <> 'RELEASED' OR NOT EXISTS (SELECT 1 FROM bank_transfers WHERE payment_id = NEW.payment_id)) THEN
+    RAISE EXCEPTION 'firewall: only the bank can mark a released payment as paid';
+  END IF;
+  IF (OLD.status IN ('REJECTED','PAID') OR (OLD.status = 'RELEASED' AND NEW.status <> 'PAID')) AND NEW.status <> OLD.status THEN
     RAISE EXCEPTION 'firewall: % is final', OLD.status;
   END IF;
   IF NEW.status = 'RELEASED' AND OLD.status <> 'RELEASED' THEN
@@ -184,7 +238,7 @@ BEGIN
         SELECT 1 FROM reviews r JOIN users u ON u.user_id = r.reviewer_id
         WHERE r.assessment_id = a.assessment_id AND r.decision = 'APPROVE'
           AND r.reviewer_id IS DISTINCT FROM NEW.submitted_by
-          AND (a.decision = 'HOLD' OR u.role = 'ADMIN')) THEN
+          AND (a.decision = 'HOLD' OR u.role = 'MANAGER')) THEN
       RAISE EXCEPTION 'firewall: a % payment needs an approving review first', a.decision;
     END IF;
   END IF;

@@ -3,12 +3,17 @@ import { Link } from "react-router-dom";
 import { api, type AuditEntry } from "../api";
 import { count, ErrorNote, Loading, Pager, Panel, time, useAction, useLoad } from "../ui";
 
-const EVENTS: Record<string, string> = { ASSESSED: "Checked", REVIEWED: "Reviewed", SUBMITTED: "Submitted", POLICY_CHANGED: "Policy changed", INSTALLED: "Installed" };
+const EVENTS: Record<string, string> = { ASSESSED: "Checked", REVIEWED: "Reviewed", SUBMITTED: "Submitted", POLICY_CHANGED: "Policy changed", INSTALLED: "Installed", PAID: "Paid", PAY_REFUSED: "Payment refused" };
 
 function tell({ event, details: d }: AuditEntry): string {
   if (event === "ASSESSED") return `Score ${d.score}, ${String(d.decision).toLowerCase()}. ${(d.reasons as string[]).join(". ")}`;
   if (event === "REVIEWED") return `${d.decision === "APPROVE" ? "Released" : "Rejected"}: “${d.comments}”${d.contact_used ? ` Confirmed through ${d.contact_used}.` : ""}`;
-  if (event === "SUBMITTED") return `Invoice ${d.invoice_number}, ₹${d.payment_amount} to account ${d.destination_account}`;
+  if (event === "SUBMITTED") {
+    const diff = Object.entries((d.changed_from_bill ?? {}) as Record<string, [string, string | null]>).map(([k, [a, b]]) => `${k.replaceAll("_", " ")} ${a} → ${b ?? "empty"}`);
+    return `Invoice ${d.invoice_number}, ₹${d.payment_amount} to account ${d.destination_account}.` + (d.bill ? ` Read from ${d.bill}, checked by the clerk. ${diff.length ? "The clerk changed: " + diff.join(", ") : "Nothing was changed"}.` : " Typed by hand.");
+  }
+  if (event === "PAID") return `₹${d.amount} sent to account ${d.account}, transfer ${d.transfer_id}`;
+  if (event === "PAY_REFUSED") return String(d.reason);
   if (event === "POLICY_CHANGED") return `${Object.entries(d.changed as Record<string, number[]>).map(([k, [a, b]]) => `${k.replaceAll("_", " ")} ${a} → ${b}`).join(", ")}. “${d.reason}”`;
   if (event === "INSTALLED") return `${d.imported_payments} older payments imported`;
   return JSON.stringify(d);
