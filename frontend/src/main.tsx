@@ -13,6 +13,7 @@ import { NewPaymentPage } from "./pages/NewPayment";
 import { PaymentPage } from "./pages/Payment";
 import { PaymentsPage } from "./pages/Payments";
 import { PolicyPage } from "./pages/Policy";
+import { VendorPage, VendorsPage } from "./pages/Vendors";
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -41,6 +42,7 @@ function App() {
           <NavLink to="/" end>Overview</NavLink>
           <NavLink to="/payments">Payments</NavLink>
           <NavLink to="/new">New payment</NavLink>
+          <NavLink to="/vendors">Vendors</NavLink>
           <NavLink to="/bank">Demo bank</NavLink>
           <NavLink to="/import">Import a file</NavLink>
           <NavLink to="/policy">Policy</NavLink>
@@ -54,6 +56,8 @@ function App() {
           <Route path="/payments" element={<PaymentsPage />} />
           <Route path="/payments/:id" element={<PaymentPage user={user} />} />
           <Route path="/new" element={<NewPaymentPage />} />
+          <Route path="/vendors" element={<VendorsPage user={user} />} />
+          <Route path="/vendors/:id" element={<VendorPage user={user} />} />
           <Route path="/bank" element={<BankPage />} />
           <Route path="/import" element={<ImportPage />} />
           <Route path="/policy" element={<PolicyPage user={user} />} />

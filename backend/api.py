@@ -2,6 +2,7 @@
 The database address comes from backend/config.py."""
 import json
 import mimetypes
+import re
 import time
 from contextlib import asynccontextmanager
 from datetime import date
@@ -14,7 +15,7 @@ from fastapi import Body, Depends, FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from psycopg_pool import ConnectionPool
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 
 from aegispay import mapping
 from aegispay.features import build
@@ -102,6 +103,41 @@ class NewPayment(BaseModel):
     def dates(self):
         if self.due_date < self.invoice_date:
             raise ValueError("The due date is before the invoice date.")
+        return self
+
+
+def shaped(pattern, message, tidy=str.strip):
+    """Text that must look right, with a message a person understands."""
+    def check(x):
+        x = tidy(x)
+        if not re.fullmatch(pattern, x):
+            raise ValueError(message)
+        return x
+    return Annotated[str, AfterValidator(check)]
+
+
+class NewVendor(BaseModel):
+    vendor_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=100)]
+    category: Text
+    account_number: shaped(r"[0-9]{9,18}", "A bank account number has 9 to 18 digits.", lambda x: re.sub(r"[\s-]", "", x))
+    ifsc: shaped(r"[A-Z]{4}0[A-Z0-9]{6}", "An IFSC code has 4 letters, a zero, then 6 letters or digits.", lambda x: x.strip().upper())
+    phone: shaped(r"\+?[0-9][0-9 -]{6,18}[0-9]", "Enter a phone number with 8 to 20 digits.")
+    email: shaped(r"([^@\s]{1,64}@[^@\s]{1,180}\.[^@\s.]{2,20})?", "This does not look like an email address.") = ""
+    identity_checked: bool = False
+    bank_checked: bool = False
+
+
+class NewOrder(BaseModel):
+    po_id: Text
+    item: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    quantity: Annotated[int, Field(gt=0, le=10**9)]
+    unit_price: Money
+    order_date: date
+
+    @model_validator(mode="after")
+    def dates(self):
+        if self.order_date > date.today():
+            raise ValueError("The order date is in the future.")
         return self
 
 
@@ -225,13 +261,18 @@ def vendors(cur: Cur, user: User, search: Annotated[str, Query(max_length=64)] =
 
 @app.get("/api/vendors/{vendor_id}")
 def vendor(cur: Cur, user: User, vendor_id: str):
-    v = s.one(cur, "SELECT * FROM vendors WHERE vendor_id = %s", vendor_id)
-    if not v:
-        raise s.Refused("Vendor not found.", 404)
-    return s.clean(v | {
-        "bank_accounts": s.rows(cur, "SELECT * FROM vendor_bank_accounts WHERE vendor_id = %s ORDER BY added_at DESC", vendor_id),
-        "purchase_orders": s.rows(cur, """SELECT o.*, coalesce((SELECT sum(amount) FROM invoices i WHERE i.po_id = o.po_id), 0) AS billed
-                                          FROM purchase_orders o WHERE vendor_id = %s ORDER BY order_date DESC LIMIT 50""", vendor_id)})
+    return s.clean(s.vendor(cur, vendor_id))
+
+
+@app.post("/api/vendors", status_code=201)
+def add_vendor(cur: Cur, user: User, body: NewVendor):
+    return s.clean(s.vendor(cur, s.add_vendor(cur, user, body.model_dump())))
+
+
+@app.post("/api/vendors/{vendor_id}/orders", status_code=201)
+def add_order(cur: Cur, user: User, vendor_id: str, body: NewOrder):
+    s.add_order(cur, user, vendor_id, body.model_dump())
+    return s.clean(s.vendor(cur, vendor_id))
 
 
 # ---------- policy ----------

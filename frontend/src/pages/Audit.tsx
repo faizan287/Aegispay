@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, type AuditEntry } from "../api";
 import { count, ErrorNote, Loading, Pager, Panel, time, useAction, useLoad } from "../ui";
 
-const EVENTS: Record<string, string> = { ASSESSED: "Checked", REVIEWED: "Reviewed", SUBMITTED: "Submitted", POLICY_CHANGED: "Policy changed", INSTALLED: "Installed", PAID: "Paid", PAY_REFUSED: "Payment refused" };
+const EVENTS: Record<string, string> = { ASSESSED: "Checked", REVIEWED: "Reviewed", SUBMITTED: "Submitted", POLICY_CHANGED: "Policy changed", INSTALLED: "Installed", PAID: "Paid", VENDOR_ADDED: "Vendor registered", ORDER_ADDED: "Purchase order added", PAY_REFUSED: "Payment refused" };
 
 function tell({ event, details: d }: AuditEntry): string {
   if (event === "ASSESSED") return `Score ${d.score}, ${String(d.decision).toLowerCase()}. ${(d.reasons as string[]).join(". ")}`;
@@ -13,6 +13,8 @@ function tell({ event, details: d }: AuditEntry): string {
     return `Invoice ${d.invoice_number}, ₹${d.payment_amount} to account ${d.destination_account}.` + (d.bill ? ` Read from ${d.bill}, checked by the clerk. ${diff.length ? "The clerk changed: " + diff.join(", ") : "Nothing was changed"}.` : " Typed by hand.");
   }
   if (event === "PAID") return `₹${d.amount} sent to account ${d.account}, transfer ${d.transfer_id}`;
+  if (event === "VENDOR_ADDED") return `${d.vendor_name} (${d.vendor_id}), account ${d.account_number}. Identity ${d.identity_checked ? "checked" : "not checked"}, bank account ${d.bank_checked ? "confirmed" : "not confirmed"}.`;
+  if (event === "ORDER_ADDED") return `${d.po_id} for ${d.vendor_id}: ${d.quantity} × ${d.item}, ₹${d.approved_amount}`;
   if (event === "PAY_REFUSED") return String(d.reason);
   if (event === "POLICY_CHANGED") return `${Object.entries(d.changed as Record<string, number[]>).map(([k, [a, b]]) => `${k.replaceAll("_", " ")} ${a} → ${b}`).join(", ")}. “${d.reason}”`;
   if (event === "INSTALLED") return `${d.imported_payments} older payments imported`;

@@ -125,7 +125,7 @@ MONEY = r"(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d{1,2})?)(?:\s*/-)?"
 DATE = r"(\d{1,2}[-/. ]\d{1,2}[-/. ]\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}(?:st|nd|rd|th)?[- ]?[a-z]{3,9}\.?,?[- ]?\d{4}|[a-z]{3,9}\.? ?\d{1,2},? ?\d{4})"
 LABELS = {                                                 # field: (labels, best first; what a value looks like)
     "invoice_number": ([r"(?:tax )?invoice ?(?:no|number|num|#|id)\b", r"bill ?(?:no|number|#)", r"inv\.? ?(?:no|#)"], r"([a-z0-9][a-z0-9/_.-]*\d[a-z0-9/_-]*)"),
-    "po_id": ([r"purchase order ?(?:no|number|ref|#)?", r"p\.? ?o\.? ?(?:no|number|ref|#)", r"(?:your )?order ?(?:no|number|ref|#)", r"\bpo\b"], r"([a-z]{0,4}-?\d[a-z0-9-]{2,})"),
+    "po_id": ([r"purchase order ?(?:no|number|ref|#)?", r"p\.? ?o\.? ?(?:no|number|ref|#)", r"(?:your )?order ?(?:no|number|ref|#)", r"\bpo\b"], r"([a-z]{1,8}[-/]?\d[a-z0-9/-]*|\d[a-z0-9/-]{2,})"),
     "due_date": ([r"due (?:date|on|by)", r"payment due", r"pay(?:able)? by"], DATE),
     "invoice_date": ([r"(?:invoice|bill|issue) date", r"date of (?:issue|invoice)", r"dated?\b"], DATE),
     "invoice_amount": ([r"grand total", r"(?:invoice|bill) total", r"total (?:amount )?(?:due|payable)", r"(?:net )?amount (?:due|payable)", r"balance due", r"net payable",

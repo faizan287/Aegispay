@@ -52,7 +52,7 @@ export type Outcome = {
 };
 export type Replay = { old: Outcome; new: Outcome; stricter: string[]; looser: string[]; outcomes_known: number };
 export type Vendor = { vendor_id: string; vendor_name: string; category: string };
-export type VendorDetails = Vendor & { kyc_verified: boolean; bank_accounts: Account[]; purchase_orders: Order[] };
+export type VendorDetails = Vendor & { registered_at: string; kyc_verified: boolean; contacts: { contact_id: string; channel: "PHONE" | "EMAIL"; value: string; added_at: string; verified_at: string | null }[]; bank_accounts: Account[]; purchase_orders: Order[] };
 export type Suggestion = { field: string; required: boolean; status: "confident" | "review" | "missing"; column: string | null; example: string | null };
 export type ImportResult = {
   accepted: number; rejected: number; reject_reasons: Record<string, number>; decisions: Partial<Record<Decision, number>>;
@@ -83,6 +83,6 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   }
   const d = data?.detail;                                  // a sentence, or a list of wrong fields
   throw new Error(typeof d === "string" ? d : Array.isArray(d)
-    ? d.map((e) => `${String(e.loc?.at(-1) ?? "").replaceAll("_", " ")}: ${e.msg}`).join(". ")
+    ? d.map((e) => e.type === "value_error" ? String(e.msg).replace("Value error, ", "").replace(/\.$/, "") : `${String(e.loc?.at(-1) ?? "").replaceAll("_", " ")}: ${e.msg}`).join(". ")
     : `The server had a problem (${r.status}).`);
 }

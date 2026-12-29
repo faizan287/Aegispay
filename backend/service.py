@@ -179,10 +179,68 @@ def save(cur, payment_id, policy_id, version, row, a, prob, odd, why, actor):
                                    "policy_id": policy_id, "model_version": version}, payment_id)
 
 
+# ---------- vendors ----------
+def vendor(cur, vendor_id):
+    v = one(cur, "SELECT * FROM vendors WHERE vendor_id = %s", vendor_id)
+    if not v:
+        raise Refused("Vendor not found.", 404)
+    return v | {
+        "bank_accounts": rows(cur, "SELECT * FROM vendor_bank_accounts WHERE vendor_id = %s ORDER BY added_at DESC", vendor_id),
+        "contacts": rows(cur, "SELECT * FROM vendor_contacts WHERE vendor_id = %s ORDER BY added_at DESC", vendor_id),
+        "purchase_orders": rows(cur, """SELECT o.*, coalesce((SELECT sum(amount) FROM invoices i WHERE i.po_id = o.po_id), 0) AS billed
+                                        FROM purchase_orders o WHERE vendor_id = %s ORDER BY order_date DESC, po_id DESC LIMIT 50""", vendor_id)}
+
+
+def only_manager(user, what):
+    if user["role"] != "MANAGER":
+        raise Refused(f"Only the manager can {what}.", 403)
+
+
+def add_vendor(cur, user, v):
+    """Register a vendor. A box that was not ticked is saved as "not verified", and the rules then ask for a person."""
+    only_manager(user, "register a vendor")
+    cur.execute("SELECT pg_advisory_xact_lock(hashtext('add vendor'))")     # two managers must not add the same vendor at once
+    same = one(cur, "SELECT vendor_id, vendor_name FROM vendors WHERE regexp_replace(lower(vendor_name), '[^[:alnum:]]', '', 'g') = regexp_replace(lower(%s), '[^[:alnum:]]', '', 'g')",
+               v["vendor_name"])
+    if same:
+        raise Refused(f"{same['vendor_name']} is already registered as {same['vendor_id']}.")
+    other = one(cur, "SELECT vendor_id, vendor_name FROM vendor_bank_accounts JOIN vendors USING (vendor_id) WHERE account_number = %s", v["account_number"])
+    if other:
+        raise Refused(f"This bank account already belongs to {other['vendor_name']} ({other['vendor_id']}). Two vendors with one account is a common sign of fraud.")
+    now, n = datetime.now(), one(cur, "SELECT nextval('new_ids') AS n")["n"]
+    vid, known = f"V{n}", now if v["identity_checked"] else None
+    cur.execute("INSERT INTO vendors VALUES (%s,%s,%s,%s,%s)", (vid, v["vendor_name"], v["category"], now, v["identity_checked"]))
+    cur.execute("INSERT INTO vendor_bank_accounts VALUES (%s,%s,%s,%s,%s,%s)", (f"B{n}", vid, v["account_number"], v["ifsc"], now, now if v["bank_checked"] else None))
+    for channel in ("PHONE", "EMAIL"):
+        if v.get(channel.lower()):
+            cur.execute("INSERT INTO vendor_contacts VALUES (%s,%s,%s,%s,%s,%s)", (f"C{n}{channel[0]}", vid, channel, v[channel.lower()], now, known))
+    audit(cur, "VENDOR_ADDED", user["username"], {"vendor_id": vid} | v)
+    return vid
+
+
+def add_order(cur, user, vendor_id, o):
+    only_manager(user, "add a purchase order")
+    vendor(cur, vendor_id)
+    total = o["quantity"] * o["unit_price"]
+    if total >= 10**12:
+        raise Refused("The order total is too large.", 422)
+    if not rows(cur, "INSERT INTO purchase_orders VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING po_id",
+                o["po_id"], vendor_id, o["item"], o["quantity"], o["unit_price"], total, o["order_date"]):
+        raise Refused(f"Purchase order {o['po_id']} already exists.")
+    audit(cur, "ORDER_ADDED", user["username"], {"vendor_id": vendor_id, "approved_amount": str(total)} | {k: str(x) for k, x in o.items()})
+
+
+def set_up_by(cur, vendor_id, username):
+    """Did this person register the vendor or add one of its orders? The audit log cannot be edited, so it is the record."""
+    return one(cur, "SELECT 1 AS x FROM audit_log WHERE event IN ('VENDOR_ADDED', 'ORDER_ADDED') AND actor = %s AND details->>'vendor_id' = %s LIMIT 1", username, vendor_id)
+
+
 def submit(cur, user, p, model, version, now=None):
     """A new invoice and its payment request. p: a dict of the form fields."""
     if not one(cur, "SELECT 1 AS x FROM vendors WHERE vendor_id = %s", p["vendor_id"]):
         raise Refused("Unknown vendor.", 422)
+    if set_up_by(cur, p["vendor_id"], user["username"]):    # or one person could invent a vendor and pay it
+        raise Refused("You registered this vendor or its order, so someone else must submit its bills.", 403)
     if p.get("po_id") and not one(cur, "SELECT 1 AS x FROM purchase_orders WHERE po_id = %s", p["po_id"]):
         raise Refused("This purchase order does not exist.", 422)
     doc = bill_for(cur, p)

@@ -83,6 +83,11 @@ Upload these on the "New payment" page, compare the form with the bill, tick the
 | `4-changed-bank-account.pdf` | Held: the account is not on record |
 
 The bills are made up and match the data that `backend.setup` creates.
+Requests between 9 PM and 5 AM get extra risk points, so a held bill can become blocked at night.
+
+### Pay a vendor AegisPay does not know
+1. Log in as `manager`, open "Vendors", register the vendor and add its purchase order.
+2. Log in as `clerk1` and upload the bill. The person who registered the vendor cannot submit its bills.
 
 The built website is in `frontend/dist`. Only if you change `frontend/src` do you need Node.js 22 or newer:
 run `npm install` and `npm run build` inside `frontend`.

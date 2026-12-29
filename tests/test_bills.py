@@ -70,3 +70,8 @@ def test_unreadable_files():
     Image.new("1", (9000, 9000)).save(big, "PNG")
     with pytest.raises(UnreadableBill, match="too large"):
         open_image(big.getvalue())
+
+
+@pytest.mark.parametrize("po", ["PO-77", "PO100003", "4500012345", "PO/26/118"])
+def test_order_numbers_of_other_companies(po):
+    assert values(pdf(BILL | dict(po_id=po), 1))["po_id"] == po

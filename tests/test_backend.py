@@ -2,6 +2,7 @@
     AEGIS_TEST_DB=postgresql://user@localhost/aegis_test python -m pytest tests/test_backend.py"""
 import os
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 
 import numpy as np
 import pandas as pd
@@ -20,6 +21,23 @@ from backend.seed import seed  # noqa: E402
 from tests.conftest import DATA  # noqa: E402
 
 PW = {"manager": "manager-test-pw", "clerk1": "clerk1-test-pw", "clerk2": "clerk2-test-pw"}
+
+
+class Clock(datetime):
+    """The tests start at the hour in START. A request at night rightly scores higher, so the real hour must not decide."""
+    START = 11
+    began = datetime.now()
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls.began.replace(hour=cls.START, minute=0) + (datetime.now() - cls.began)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def daytime():
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(service, "datetime", Clock)
+        yield
 
 
 @pytest.fixture(scope="module")
@@ -197,6 +215,13 @@ def test_a_stopped_payment_is_paid_only_after_the_right_person_releases_it(clien
     assert client.post(f"/api/payments/{pid}/pay", headers=as_["clerk1"]).json()["payment"]["status"] == "PAID"
 
 
+def test_a_night_request_gets_extra_points(client, as_, new_vendor, monkeypatch):
+    rules = lambda d: [f["rule"] for f in d["factors"]]
+    assert "odd_hour" not in rules(send(client, as_["clerk1"], new_vendor[2]))
+    monkeypatch.setattr(service, "datetime", type("Night", (Clock,), {"now": classmethod(lambda c, tz=None: Clock.now() + timedelta(hours=12))}))
+    assert "odd_hour" in rules(send(client, as_["clerk1"], new_vendor[2] | dict(invoice_number="N-9")))
+
+
 def test_double_click_on_pay_pays_once(client, as_, new_vendor):
     pid = send(client, as_["clerk1"], new_vendor[2])["payment"]["payment_id"]
     with ThreadPoolExecutor(3) as pool:
@@ -344,3 +369,58 @@ def test_tampering_is_detected(client, as_):
     sql("ALTER TABLE audit_log ENABLE TRIGGER USER")
     r = client.get("/api/audit/verify", headers=as_["manager"]).json()
     assert not r["intact"] and r["broken_entries"]
+
+
+def shop(n, **more):
+    return dict(vendor_name=f"Corner Shop {n}", category="Stationery", account_number=f"9000{n}000", ifsc="abcd0123456", phone="98765 43210",
+                identity_checked=True, bank_checked=True) | more
+
+
+def register(client, as_, **more):
+    n = sql("SELECT nextval('new_ids')")[0][0]
+    r = client.post("/api/vendors", json=shop(n, **more), headers=as_["manager"])
+    assert r.status_code == 201, r.text
+    v = r.json()["vendor_id"]
+    order = dict(po_id=f"SHOP-{n}", item="Notebooks", quantity=20, unit_price="45", order_date=str(pd.Timestamp.now().date()))
+    r = client.post(f"/api/vendors/{v}/orders", json=order, headers=as_["manager"])
+    assert r.status_code == 201, r.text
+    assert r.json()["purchase_orders"][0]["approved_amount"] == 900
+    today = order["order_date"]
+    return v, n, dict(vendor_id=v, invoice_number="1", po_id=f"SHOP-{n}", quantity=20, unit_price="45", invoice_amount="900", payment_amount="900",
+                      invoice_date=today, due_date=today, destination_account=f"9000{n}000", destination_ifsc="ABCD0123456")
+
+
+def test_a_registered_shop_can_be_paid_but_not_by_who_registered_it(client, as_):
+    v, n, body = register(client, as_)
+    r = client.post("/api/payments", json=body, headers=as_["manager"])
+    assert r.status_code == 403 and "someone else must submit" in r.json()["detail"]
+    d = send(client, as_["clerk1"], body)
+    assert d["payment"]["status"] == "RELEASED", d["assessment"]["explanation"]
+    assert client.post(f"/api/payments/{d['payment']['payment_id']}/pay", headers=as_["clerk1"]).status_code == 200
+
+
+def test_unchecked_identity_or_other_account_is_held(client, as_):
+    _, _, body = register(client, as_, identity_checked=False)
+    assert send(client, as_["clerk1"], body)["payment"]["status"] == "HELD"
+    _, _, body = register(client, as_)
+    assert send(client, as_["clerk1"], body | dict(destination_account="111122223333"))["payment"]["status"] in ("HELD", "BLOCKED")
+    v, _, _ = register(client, as_, bank_checked=False)
+    assert client.get(f"/api/vendors/{v}", headers=as_["clerk1"]).json()["bank_accounts"][0]["verified_at"] is None
+
+
+def test_who_and_what_can_be_registered(client, as_, new_vendor):
+    order = dict(po_id="X1", item="Pen", quantity=1, unit_price="5", order_date="2025-01-01")
+    before = sql("SELECT count(*) FROM vendors")
+    assert client.post("/api/vendors", json=shop(555), headers=as_["clerk1"]).status_code == 403
+    assert client.post(f"/api/vendors/{new_vendor[0]}/orders", json=order, headers=as_["clerk1"]).status_code == 403
+    assert client.post("/api/vendors/NOPE/orders", json=order, headers=as_["manager"]).status_code == 404
+    taken = sql("SELECT account_number FROM vendor_bank_accounts WHERE account_number ~ '^[0-9]{12}$' LIMIT 1")[0][0]
+    name = sql("SELECT vendor_name FROM vendors WHERE vendor_id = 'V00001'")[0][0]
+    for bad, say, code in ((dict(account_number=taken), "already belongs", 409), (dict(vendor_name=name.upper().replace(" ", "  ")), "already registered", 409),
+                           (dict(account_number="12AB"), "9 to 18 digits", 422), (dict(ifsc="WRONG"), "IFSC", 422), (dict(phone="call me"), "phone", 422), (dict(email="x"), "email", 422)):
+        r = client.post("/api/vendors", json=shop(556, **bad), headers=as_["manager"])
+        assert r.status_code == code and say in r.text, r.text
+    assert sql("SELECT count(*) FROM vendors") == before
+    url = f"/api/vendors/{new_vendor[0]}/orders"
+    assert client.post(url, json=order | dict(po_id=f"PO{new_vendor[1]}"), headers=as_["manager"]).status_code == 409
+    assert client.post(url, json=order | dict(order_date="2999-01-01"), headers=as_["manager"]).status_code == 422
