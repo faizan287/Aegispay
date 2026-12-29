@@ -1,7 +1,8 @@
+import { ArrowUpRight, Landmark, Send } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type Bank, type Details } from "../api";
-import { count, ErrorNote, Loading, money, Pager, Panel, time, useAction, useLoad } from "../ui";
+import { count, ErrorNote, Loading, money, Named, Pager, Panel, Tile, time, useAction, useLoad } from "../ui";
 
 export function BankPage() {
   const [page, setPage] = useState(1);
@@ -14,9 +15,9 @@ export function BankPage() {
     <>
       <div className="title"><div><h1>Demo bank</h1><p className="quiet">This stands in for the company's real bank. It pays only what AegisPay has released. No real money moves.</p></div></div>
       <dl className="tiles three">
-        <div><dt>Company balance</dt><dd>{money(b.balance)}</dd></div>
-        <div><dt>Paid to vendors</dt><dd>{money(b.paid)}</dd></div>
-        <div><dt>Transfers</dt><dd>{count(b.total)}</dd></div>
+        <Tile icon={<Landmark />} name="Company balance" value={money(b.balance)} />
+        <Tile icon={<ArrowUpRight />} tone="good" name="Paid to vendors" value={money(b.paid)} />
+        <Tile icon={<Send />} tone="warn" name="Transfers" value={count(b.total)} />
       </dl>
       <Panel title="Send a payment">
         <form onSubmit={(e) => {
@@ -37,13 +38,13 @@ export function BankPage() {
         </form>
       </Panel>
       {b.refused.length > 0 && <Panel title="Refused payments">
-        <div className="scroll"><table><thead><tr><th>When</th><th>Payment</th><th>Tried by</th><th>Why it was refused</th></tr></thead>
+        <div className="scroll"><table className="grid"><thead><tr><th>When</th><th>Payment</th><th>Tried by</th><th>Why it was refused</th></tr></thead>
           <tbody>{b.refused.map((r) => <tr key={r.audit_id}><td>{time(r.created_at)}</td><td><Link to={"/payments/" + r.payment_id}>{r.payment_id}</Link></td><td>{r.actor}</td><td className="why">{r.details.reason}</td></tr>)}</tbody></table></div>
       </Panel>}
       <Panel title="Transfers">
-        <div className="scroll"><table><thead><tr><th>Transfer</th><th>Payment</th><th>To</th><th className="num">Amount</th><th>Paid by</th></tr></thead>
+        <div className="scroll"><table className="grid"><thead><tr><th>Transfer</th><th>Payment</th><th>To</th><th className="num">Amount</th><th>Paid by</th></tr></thead>
           <tbody>{b.transfers.map((t) => <tr key={t.transfer_id}><td>{t.transfer_id}<small>{time(t.paid_at)}</small></td><td><Link to={"/payments/" + t.payment_id}>{t.payment_id}</Link></td>
-            <td>{t.vendor_name}<small>{t.account_number} ({t.ifsc})</small></td><td className="num">{money(t.amount)}</td><td>{t.username ?? "Before the demo"}</td></tr>)}</tbody></table></div>
+            <td><Named name={t.vendor_name}>{t.vendor_name}<small>{t.account_number} ({t.ifsc})</small></Named></td><td className="num">{money(t.amount)}</td><td>{t.username ?? "Before the demo"}</td></tr>)}</tbody></table></div>
         <Pager page={page} total={b.total} size={25} go={setPage} />
       </Panel>
     </>

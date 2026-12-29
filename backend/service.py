@@ -482,6 +482,7 @@ def dashboard(cur):
                      FROM payments p WHERE NOT imported AND status <> 'PENDING'""")
     return n | {
         "imported": one(cur, "SELECT count(*) AS n FROM payments WHERE imported")["n"],
+        **one(cur, "SELECT count(*) AS vendors, count(*) FILTER (WHERE NOT kyc_verified) AS vendors_unverified FROM vendors"),
         "decisions": rows(cur, "SELECT decision, count(*) AS n FROM (SELECT DISTINCT ON (payment_id) decision FROM risk_assessments ORDER BY payment_id, assessment_id DESC) d GROUP BY 1"),
         "by_day": rows(cur, """SELECT requested_at::date AS day, a.decision, count(*) AS n FROM payments p JOIN risk_assessments a USING (payment_id)
                                GROUP BY 1, 2 ORDER BY 1 DESC LIMIT 120"""),

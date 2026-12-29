@@ -1,6 +1,7 @@
+import { FileSpreadsheet } from "lucide-react";
 import { useState } from "react";
 import { api, type Decision, type ImportResult, type Suggestion } from "../api";
-import { Badge, count, ErrorNote, Panel, useAction } from "../ui";
+import { Badge, count, ErrorNote, Panel, Risk, useAction } from "../ui";
 
 type Suggested = { rows: number; columns: string[]; suggestions: Suggestion[] };
 const FIELD: Record<string, string> = {
@@ -29,14 +30,17 @@ export function ImportPage() {
     <>
       <div className="title"><div><h1>Import a file</h1><p className="quiet">Check another company's invoices, whatever its columns are called. Nothing is saved.</p></div></div>
       <Panel title="Choose a CSV file">
-        <input type="file" accept=".csv,text/csv" aria-label="CSV file" disabled={busy} onChange={(e) => open(e.target.files?.[0])} />
+        <label className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void open(e.dataTransfer.files[0]); }}>
+          <i aria-hidden><FileSpreadsheet /></i><b>{file ? file.name : "Choose a CSV file, or drop it here"}</b><span className="quiet">A list of invoices with column names in the first row. For a single bill, use New payment.</span>
+          <input type="file" accept=".csv,text/csv" aria-label="CSV file" disabled={busy} onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
         <ErrorNote>{!s && error}</ErrorNote>
         {busy && !s && <p className="quiet">Reading the file…</p>}
       </Panel>
       {s && file && (
         <Panel title="Which column is which?">
           <p className="quiet">{file.name}: {count(s.rows)} rows. A wrong match gives wrong results, so check each one. Each column can be used once.</p>
-          <div className="scroll"><table>
+          <div className="scroll"><table className="grid">
             <thead><tr><th>AegisPay needs</th><th>Column in your file</th><th>Suggestion</th><th>Example</th></tr></thead>
             <tbody>{s.suggestions.map((x) => { const [tone, sign, words] = SAY[x.status]; return (
               <tr key={x.field}><td>{nameOf(x.field)}{x.required && <small>required</small>}</td>
@@ -65,8 +69,8 @@ function Results({ r }: { r: ImportResult }) {
         <ul className="can">{r.checks.map((c) => <li key={c.check}><span className={"badge " + (c.can_run ? "good" : "off")}><i aria-hidden>{c.can_run ? "✓" : "–"}</i>{c.can_run ? "Checked" : "Not checked"}</span>{c.check[0].toUpperCase() + c.check.slice(1)}{c.reason && <small>{c.reason}</small>}</li>)}</ul>
       </Panel>
       <Panel title={r.accepted > 200 ? "200 highest scores" : "Scores"}>
-        <div className="scroll"><table><thead><tr><th>Invoice</th><th>Vendor</th><th className="num">Amount</th><th className="num">Risk</th><th>Decision</th><th>Reasons</th></tr></thead>
-          <tbody>{r.items.map((i) => <tr key={i.id}><td>{i.id}</td><td>{i.vendor_id}</td><td className="num">{i.amount.toLocaleString("en-IN")}</td><td className="num strong">{i.score}</td><td><Badge of={i.decision} /></td><td className="why">{i.reasons.join(". ")}</td></tr>)}</tbody></table></div>
+        <div className="scroll"><table className="grid"><thead><tr><th>Invoice</th><th>Vendor</th><th className="num">Amount</th><th>Risk</th><th>Decision</th><th>Reasons</th></tr></thead>
+          <tbody>{r.items.map((i) => <tr key={i.id}><td>{i.id}</td><td>{i.vendor_id}</td><td className="num">{i.amount.toLocaleString("en-IN")}</td><td><Risk score={i.score} decision={i.decision} /></td><td><Badge of={i.decision} /></td><td className="why">{i.reasons.join(". ")}</td></tr>)}</tbody></table></div>
       </Panel>
     </>
   );

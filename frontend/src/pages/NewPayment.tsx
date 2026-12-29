@@ -1,7 +1,8 @@
+import { UploadCloud } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type Bill, type Details, type Read, type Vendor, type VendorDetails } from "../api";
-import { BillImage, ErrorNote, Loading, money, Panel, useAction, useLoad } from "../ui";
+import { BillImage, ErrorNote, Face, Loading, money, Panel, useAction, useLoad } from "../ui";
 
 const day = (plus = 0) => { const d = new Date(Date.now() + plus * 864e5); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const BLANK = { invoice_number: "", po_id: "", quantity: "1", unit_price: "", invoice_amount: "", payment_amount: "", invoice_date: day(), due_date: day(30), destination_account: "", destination_ifsc: "" };
@@ -33,6 +34,7 @@ export function NewPaymentPage() {
       <div className="title"><div><h1>New payment</h1><p className="quiet">Upload the vendor's bill and AegisPay fills in the form. You check it, and AegisPay decides if it can be paid.</p></div></div>
       <Panel title="Upload the bill">
         <label className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(e.dataTransfer.files[0]); }}>
+          <i aria-hidden><UploadCloud /></i>
           <b>{busy ? "Reading the bill…" : "Choose a photo or PDF, or drop it here"}</b>
           <span className="quiet">{busy ? "A photo can take several seconds." : "PDF, JPG, PNG or WebP, up to 10 MB"}</span>
           <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={busy} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ""; }} />
@@ -65,7 +67,7 @@ function PickVendor({ pick, note }: { pick: (id: string) => void; note?: string 
       {note && <p className="note">{note}. Choose the vendor yourself. If they are not in the list, the manager must register them on the <Link to="/vendors">Vendors page</Link> before anything is paid.</p>}
       <input type="search" autoFocus aria-label="Search vendors" placeholder="Vendor name or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
       <ErrorNote>{error}</ErrorNote>
-      <ul className="choices">{found?.map((x) => <li key={x.vendor_id}><button className="plain" onClick={() => pick(x.vendor_id)}>{x.vendor_name}<small>{x.vendor_id}, {x.category}</small></button></li>)}</ul>
+      <ul className="choices">{found?.map((x) => <li key={x.vendor_id}><button className="plain" onClick={() => pick(x.vendor_id)}><Face name={x.vendor_name} /><span>{x.vendor_name}<small>{x.vendor_id}, {x.category}</small></span></button></li>)}</ul>
       {found?.length === 0 && <p className="quiet">No vendor matches.</p>}
     </Panel>
   );

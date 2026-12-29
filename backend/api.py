@@ -256,7 +256,9 @@ def bank(cur: Cur, user: User, page: Annotated[int, Query(ge=1, le=10**6)] = 1):
 @app.get("/api/vendors")
 def vendors(cur: Cur, user: User, search: Annotated[str, Query(max_length=64)] = ""):
     like = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-    return s.rows(cur, "SELECT vendor_id, vendor_name, category FROM vendors WHERE vendor_id ILIKE %s OR vendor_name ILIKE %s ORDER BY vendor_name LIMIT 30", like, like)
+    return s.rows(cur, """SELECT vendor_id, vendor_name, category, registered_at, kyc_verified,
+                             (SELECT count(*) FROM payments p JOIN invoices i USING (invoice_id) WHERE i.vendor_id = v.vendor_id AND p.status IN ('HELD', 'BLOCKED')) AS waiting
+                           FROM vendors v WHERE vendor_id ILIKE %s OR vendor_name ILIKE %s ORDER BY vendor_name, vendor_id LIMIT 30""", like, like)
 
 
 @app.get("/api/vendors/{vendor_id}")

@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { Row } from "../api";
-import { Badge, count, Loading, money, Pager, Panel, time, useLoad } from "../ui";
+import { Badge, count, Loading, money, Named, Pager, Panel, Risk, time, useLoad } from "../ui";
 
 export function PaymentTable({ rows, empty }: { rows: Row[]; empty: string }) {
   if (!rows.length) return <p className="quiet">{empty}</p>;
   return (
     <div className="scroll">
-      <table>
-        <thead><tr><th>Payment</th><th>Vendor</th><th className="num">Amount</th><th className="num">Risk</th><th>Status</th><th>Main reason</th></tr></thead>
+      <table className="grid">
+        <thead><tr><th>Vendor</th><th>Payment</th><th className="num">Amount</th><th>Risk</th><th>Status</th><th>Main reason</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.payment_id}>
-              <td><Link to={"/payments/" + r.payment_id}>{r.payment_id}</Link><small>{time(r.requested_at)}</small></td>
-              <td>{r.vendor_name}<small>{r.invoice_number}</small></td>
+              <td><Named name={r.vendor_name}>{r.vendor_name}<small>{r.invoice_number}</small></Named></td>
+              <td><Link to={"/payments/" + r.payment_id}>{r.payment_id}</Link><small className="at">{time(r.requested_at)}</small></td>
               <td className="num">{money(r.amount)}</td>
-              <td className="num strong">{r.risk_score ?? "–"}</td>
+              <td><Risk score={r.risk_score} decision={r.decision} /></td>
               <td><Badge of={r.status} /></td>
               <td className="why">{r.summary?.replace(/^[^:]*: /, "") ?? ""}</td>
             </tr>
@@ -38,6 +38,7 @@ export function PaymentsPage() {
     const t = setTimeout(() => go({ search: typed.trim(), page: "1" }), 300);
     return () => clearTimeout(t);
   }, [typed]);
+  useEffect(() => { if (typed.trim() !== search) setTyped(search); }, [search]);          // the search box at the top can change it too
   const { data, error } = useLoad<{ total: number; items: Row[] }>(`/payments?${new URLSearchParams({ status, search, page: String(page) })}`);
   return (
     <>

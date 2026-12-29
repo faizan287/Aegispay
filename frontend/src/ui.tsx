@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { api, type Decision, type Status } from "./api";
 
 export const money = (n: number) => "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
@@ -45,6 +46,22 @@ export function Badge({ of }: { of: Status | Decision }) {
 export const ErrorNote = ({ children }: { children?: ReactNode }) => (children ? <p className="note bad" role="alert">{children}</p> : null);
 export const Loading = ({ error }: { error?: string }) => (error ? <ErrorNote>{error}</ErrorNote> : <p className="quiet">Loading…</p>);
 
+/** Two letters on a colour that always belongs to the same name. */
+export function Face({ name, kind = "" }: { name: string; kind?: string }) {
+  const words = name.split(/[\s._-]+/).filter((w) => /^[a-z]/i.test(w));
+  const letters = ((words[0]?.[0] ?? "?") + (words[1]?.[0] ?? name.match(/\d/)?.[0] ?? "")).toUpperCase();
+  const tone = [...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) % 6;
+  return <i className={`face t${tone} ${kind}`} style={{ fontStyle: "normal" }} aria-hidden>{letters}</i>;
+}
+export const Named = ({ name, children }: { name: string; children: ReactNode }) => <div className="named"><Face name={name} /><div>{children}</div></div>;
+
+export function Tile({ icon, tone = "", name, to, value, children }: { icon: ReactNode; tone?: string; name: string; to?: string; value: string; children?: ReactNode }) {
+  return <div className={"tile " + tone}><dt><i aria-hidden>{icon}</i>{to ? <Link to={to}>{name}</Link> : name}</dt><dd>{value}</dd>{children && <small>{children}</small>}</div>;
+}
+
+/** The score, with a bar in the colour of the decision. */
+export const Risk = ({ score, decision }: { score: number | null; decision: Decision | null }) => score === null ? <>–</> : <div className="risk"><span>{score}</span><i aria-hidden><b className={decision ?? ""} style={{ width: score + "%" }} /></i></div>;
+
 export function Panel({ title, side, children, className = "" }: { title?: string; side?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={"panel " + className}>
@@ -58,9 +75,8 @@ export function Pager({ page, total, size, go }: { page: number; total: number; 
   const last = Math.max(1, Math.ceil(total / size));
   return (
     <nav className="pager" aria-label="Pages">
-      <button className="plain" disabled={page <= 1} onClick={() => go(page - 1)}>Newer</button>
-      <span>Page {page} of {last}</span>
-      <button className="plain" disabled={page >= last} onClick={() => go(page + 1)}>Older</button>
+      <span>Page {count(page)} of {count(last)}</span>
+      <div><button className="second" disabled={page <= 1} onClick={() => go(page - 1)}>Previous</button><button className="second" disabled={page >= last} onClick={() => go(page + 1)}>Next</button></div>
     </nav>
   );
 }

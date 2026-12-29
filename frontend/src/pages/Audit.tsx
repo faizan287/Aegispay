@@ -1,7 +1,8 @@
+import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type AuditEntry } from "../api";
-import { count, ErrorNote, Loading, Pager, Panel, time, useAction, useLoad } from "../ui";
+import { count, ErrorNote, Face, Loading, Pager, Panel, time, useAction, useLoad } from "../ui";
 
 const EVENTS: Record<string, string> = { ASSESSED: "Checked", REVIEWED: "Reviewed", SUBMITTED: "Submitted", POLICY_CHANGED: "Policy changed", INSTALLED: "Installed", PAID: "Paid", VENDOR_ADDED: "Vendor registered", ORDER_ADDED: "Purchase order added", PAY_REFUSED: "Payment refused" };
 
@@ -28,6 +29,28 @@ export const AuditList = ({ items }: { items: AuditEntry[] }) => items.length ==
   ))}</ol>
 );
 
+/** The outcome of an entry: [colour, sign, words]. */
+function outcome({ event, details: d }: AuditEntry): [string, string, string] {
+  if (event === "ASSESSED") return d.decision === "BLOCK" ? ["bad", "✕", "Blocked"] : d.decision === "HOLD" ? ["warn", "‖", "Held"] : ["good", "✓", "Approved"];
+  if (event === "REVIEWED") return d.decision === "APPROVE" ? ["good", "✓", "Released"] : ["off", "–", "Rejected"];
+  if (event === "PAY_REFUSED") return ["bad", "✕", "Refused"];
+  return event === "PAID" ? ["good", "₹", "Paid"] : ["off", "✓", "Saved"];
+}
+
+const AuditTable = ({ items }: { items: AuditEntry[] }) => (
+  <div className="scroll"><table className="grid"><thead><tr><th>Time</th><th>Who</th><th>What happened</th><th>Payment</th><th>Result</th><th>Seal</th></tr></thead>
+    <tbody>{items.map((e) => {
+      const [tone, sign, words] = outcome(e), system = e.actor === "AegisPay";
+      return (
+        <tr key={e.audit_id}><td className="when">{time(e.created_at)}<small>Entry {e.audit_id}</small></td>
+          <td><div className="named">{system ? <i className="face small t0" aria-hidden><ShieldCheck /></i> : <Face name={e.actor} kind="small round" />}<div>{e.actor}</div></div></td>
+          <td className="why dark"><b>{EVENTS[e.event] ?? e.event}</b><small>{tell(e)}</small></td>
+          <td>{e.payment_id ? <Link to={"/payments/" + e.payment_id}>{e.payment_id}</Link> : "–"}</td>
+          <td><span className={"badge " + tone}><i aria-hidden>{sign}</i>{words}</span></td><td className="mono" title={e.row_hash}>{e.row_hash.slice(0, 8)}…</td></tr>
+      );
+    })}</tbody></table></div>
+);
+
 type Proof = { entries: number; intact: boolean; broken_entries: number[]; latest_hash: string };
 
 export function AuditPage() {
@@ -42,7 +65,7 @@ export function AuditPage() {
       <ErrorNote>{failed}</ErrorNote>
       {proof && <p role="status" className={"note " + (proof.intact ? "good" : "bad")}>{proof.intact ? `All ${count(proof.entries)} entries are intact.` : `Tampering found. First broken entries: ${proof.broken_entries.slice(0, 10).join(", ")}.`}
         <small>Latest seal: {proof.latest_hash}. Keep a copy somewhere else: if someone rebuilds the whole log, this seal will no longer match.</small></p>}
-      {!data ? <Loading error={error} /> : <Panel><AuditList items={data.items} /><Pager page={page} total={data.total} size={50} go={setPage} /></Panel>}
+      {!data ? <Loading error={error} /> : <Panel><AuditTable items={data.items} /><Pager page={page} total={data.total} size={50} go={setPage} /></Panel>}
     </>
   );
 }

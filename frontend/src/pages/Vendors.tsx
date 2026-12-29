@@ -1,7 +1,8 @@
+import { BadgeCheck, Building2, Plus, UserRoundX } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, type User, type Vendor, type VendorDetails } from "../api";
-import { date, ErrorNote, Loading, money, Panel, useAction, useLoad } from "../ui";
+import { api, type Dashboard, type User, type Vendor, type VendorDetails } from "../api";
+import { count, date, ErrorNote, Loading, money, Named, Panel, Tile, useAction, useLoad } from "../ui";
 
 const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 const values = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); return Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>; };
@@ -11,19 +12,33 @@ export function VendorsPage({ user }: { user: User }) {
   const [query, setQuery] = useState("");
   const { data: found, error } = useLoad<Vendor[]>("/vendors?search=" + encodeURIComponent(query));
   useEffect(() => { const t = setTimeout(() => setQuery(search.trim()), 250); return () => clearTimeout(t); }, [search]);
+  const { data: d } = useLoad<Dashboard>("/dashboard");
+  const [adding, setAdding] = useState(false);
+  const manager = user.role === "MANAGER";
   return (
     <>
-      <div className="title"><div><h1>Vendors</h1><p className="quiet">AegisPay pays only vendors registered here.</p></div></div>
-      {user.role === "MANAGER" ? <Register /> : <p className="note">Only the manager can register a new vendor.</p>}
-      <Panel title="Find a vendor">
-        <input type="search" aria-label="Search vendors" placeholder="Vendor name or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <div className="title"><div><h1>Vendors</h1><p className="quiet">AegisPay pays only vendors registered here.{!manager && " Only the manager can register a new vendor."}</p></div>
+        {manager && <button className={adding ? "second" : ""} aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "Close" : <><Plus aria-hidden />Add vendor</>}</button>}</div>
+      {adding && <Register />}
+      {d && <dl className="tiles three">
+        <Tile icon={<Building2 />} name="Registered vendors" value={count(d.vendors)} />
+        <Tile icon={<BadgeCheck />} tone="good" name="Identity verified" value={count(d.vendors - d.vendors_unverified)} />
+        <Tile icon={<UserRoundX />} tone="warn" name="Identity not verified" value={count(d.vendors_unverified)} />
+      </dl>}
+      <Panel title="Vendor directory">
+        <input type="search" aria-label="Search vendors" placeholder="Search by vendor name or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
         <ErrorNote>{error}</ErrorNote>
-        <ul className="choices">{found?.map((v) => <li key={v.vendor_id}><Link to={"/vendors/" + v.vendor_id}>{v.vendor_name}</Link> <small className="quiet">{v.vendor_id}, {v.category}</small></li>)}</ul>
+        {found && found.length > 0 && <div className="scroll"><table className="grid"><thead><tr><th>Vendor</th><th>Supplies</th><th>Identity</th><th>Registered</th><th className="num">Payments waiting</th></tr></thead>
+          <tbody>{found.map((v) => <tr key={v.vendor_id}><td><Named name={v.vendor_name}><Link to={"/vendors/" + v.vendor_id}>{v.vendor_name}</Link><small>{v.vendor_id}</small></Named></td><td>{v.category}</td>
+            <td><Verified yes={v.kyc_verified} /></td><td className="when">{date(v.registered_at)}</td><td className="num">{v.waiting ? <b className="n warn">{v.waiting}</b> : 0}</td></tr>)}</tbody></table></div>}
         {found?.length === 0 && <p className="quiet">No vendor matches.</p>}
+        {found?.length === 30 && <p className="quiet">Only the first 30 are shown. Search to find another vendor.</p>}
       </Panel>
     </>
   );
 }
+
+const Verified = ({ yes }: { yes: boolean }) => <span className={"badge " + (yes ? "good" : "warn")}><i aria-hidden>{yes ? "✓" : "!"}</i>{yes ? "Verified" : "Not verified"}</span>;
 
 function Register() {
   const { busy, error, run } = useAction();
@@ -61,17 +76,16 @@ export function VendorPage({ user }: { user: User }) {
   const { data, error } = useLoad<VendorDetails>("/vendors/" + encodeURIComponent(id));
   const v = saved?.vendor_id === id ? saved : data;
   if (!v) return <Loading error={error} />;
-  const checked = (at: string | null) => (at ? "verified" : "not verified");
   return (
     <>
-      <div className="title"><div><h1>{v.vendor_name}</h1><p className="quiet">{v.vendor_id}, {v.category}. Registered {date(v.registered_at)}, identity {v.kyc_verified ? "verified" : "not verified"}.</p></div></div>
+      <div className="title"><div><h1>{v.vendor_name}</h1><p className="quiet">{v.vendor_id}, {v.category}. Registered {date(v.registered_at)}, identity {v.kyc_verified ? "verified" : "not verified"}.</p></div><Verified yes={v.kyc_verified} /></div>
       <div className="two">
-        <Panel title="Bank accounts"><ul className="plainlist">{v.bank_accounts.map((b) => <li key={b.account_id}>{b.account_number} ({b.ifsc})<small>Added {date(b.added_at)}, {checked(b.verified_at)}</small></li>)}</ul></Panel>
-        <Panel title="Contacts">{v.contacts.length === 0 ? <p className="quiet">None on record.</p> : <ul className="plainlist">{v.contacts.map((c) => <li key={c.contact_id}>{c.value}<small>Added {date(c.added_at)}, {checked(c.verified_at)}</small></li>)}</ul>}</Panel>
+        <Panel title="Bank accounts"><ul className="plainlist">{v.bank_accounts.map((b) => <li key={b.account_id} className="named"><div style={{ flex: 1 }}>{b.account_number} ({b.ifsc})<small>Added {date(b.added_at)}</small></div><Verified yes={!!b.verified_at} /></li>)}</ul></Panel>
+        <Panel title="Contacts">{v.contacts.length === 0 ? <p className="quiet">None on record.</p> : <ul className="plainlist">{v.contacts.map((c) => <li key={c.contact_id} className="named"><div style={{ flex: 1 }}>{c.value}<small>Added {date(c.added_at)}</small></div><Verified yes={!!c.verified_at} /></li>)}</ul>}</Panel>
       </div>
       <Panel title="Purchase orders">
         {v.purchase_orders.length === 0 ? <p className="quiet">No orders yet. A bill without an order gets extra risk points.</p> : (
-          <div className="scroll"><table><thead><tr><th>Order</th><th>Item</th><th className="num">Quantity</th><th className="num">Unit price</th><th className="num">Total</th><th className="num">Already billed</th><th>Date</th></tr></thead>
+          <div className="scroll"><table className="grid"><thead><tr><th>Order</th><th>Item</th><th className="num">Quantity</th><th className="num">Unit price</th><th className="num">Total</th><th className="num">Already billed</th><th>Date</th></tr></thead>
             <tbody>{v.purchase_orders.map((o) => <tr key={o.po_id}><td>{o.po_id}</td><td>{o.item}</td><td className="num">{o.quantity}</td><td className="num">{money(o.unit_price)}</td><td className="num">{money(o.approved_amount)}</td><td className="num">{money(o.billed ?? 0)}</td><td>{date(o.order_date)}</td></tr>)}</tbody></table></div>)}
       </Panel>
       {user.role === "MANAGER" && <AddOrder id={v.vendor_id} done={setSaved} />}

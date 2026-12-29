@@ -1,3 +1,4 @@
+import { Ban, CircleCheck, CirclePause } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type Contact, type Details, type Policy, type Simulation, type User } from "../api";
@@ -81,6 +82,7 @@ function Pay({ d, done }: { d: Details; done: (d: Details) => void }) {
   }[p.status];
   return (
     <section className={"paybar " + ({ RELEASED: "good", PAID: "good", HELD: "warn", BLOCKED: "bad" } as Record<string, string>)[p.status]}>
+      {open || p.status === "PAID" ? <CircleCheck aria-hidden /> : p.status === "HELD" ? <CirclePause aria-hidden /> : <Ban aria-hidden />}
       <p>{text}</p>
       {p.status !== "PAID" && p.status !== "REJECTED" && <button disabled={!open || busy} onClick={() => run(async () => done(await api(`/payments/${p.payment_id}/pay`, {})))}>{busy ? "Paying…" : `Pay ${money(p.amount)}`}</button>}
       <ErrorNote>{error}</ErrorNote>
@@ -94,7 +96,7 @@ function Score({ d }: { d: Details }) {
   const sum = Math.round(a.rule_points + a.fraud_points + a.unusual_points);
   return (
     <section className="panel score">
-      <div className="big"><strong>{a.risk_score}</strong><span>out of 100</span></div>
+      <div className={"big " + a.decision}><strong>{a.risk_score}</strong><span>out of 100</span></div>
       <div className="grow">
         <p className="summary">{a.explanation.summary}</p>
         <div className="track" role="img" aria-label={`Risk score ${a.risk_score}. Hold starts at ${hold}, block above ${block}.`}>

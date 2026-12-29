@@ -66,7 +66,7 @@ function Compare({ r }: { r: Replay }) {
   ];
   return (
     <>
-      <div className="scroll"><table className="replay">
+      <div className="scroll"><table className="grid">
         <thead><tr><th /><th className="num">Policy now</th><th className="num">New settings</th><th className="num">Change</th></tr></thead>
         <tbody>{lines.filter(([, k]) => r.old[k] !== undefined).map(([name, k, show, good]) => {
           const a = r.old[k]!, b = r.new[k]!, diff = b - a;
