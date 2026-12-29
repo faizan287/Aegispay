@@ -81,6 +81,10 @@ Upload these on the "New payment" page, compare the form with the bill, tick the
 | `2-honest-photo.jpg` | Approved, read from a photo |
 | `3-price-too-high.pdf` | Held: 30% above the agreed price |
 | `4-changed-bank-account.pdf` | Held: the account is not on record |
+| `5-honest.pdf` | Approved |
+| `6-honest-photo.jpg` | Approved, read from a photo |
+| `7-too-many-items.pdf` | Held: 66 items billed, 55 ordered |
+| `8-fake-account-and-price.pdf` | Blocked: account not on record and price 60% too high |
 
 The bills are made up and match the data that `backend.setup` creates.
 Requests between 9 PM and 5 AM get extra risk points, so a held bill can become blocked at night.

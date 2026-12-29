@@ -116,6 +116,19 @@ def samples(folder):
     (out / "2-honest-photo.jpg").write_bytes(photo(pdf(snap, 0), 4))
     (out / "3-price-too-high.pdf").write_bytes(pdf(costly, 3))
     (out / "4-changed-bank-account.pdf").write_bytes(pdf(fake, 2))
+    # a second set from other vendors, for when the first four are already used
+    lotus = day | dict(vendor="Lotus Services 76", invoice_number="LS-0619", po_id="PO100005", item="Service visit", quantity=35, unit_price=2405.96, invoice_amount=84208.60,
+                       account="930602756717", ifsc="TEST0586536")
+    apex = day | dict(vendor="Apex Solutions 44", invoice_number="AS-7730", po_id="PO100016", item="Stationery kit", quantity=2, unit_price=13270.00, invoice_amount=26540.00,
+                      account="744200602937", ifsc="TEST0343322")
+    extra = day | dict(vendor="Maple Solutions 72", invoice_number="MS-2045", po_id="PO100006", item="Material batch", quantity=66, unit_price=212.71, invoice_amount=14038.86,
+                       account="620452393983", ifsc="TEST0576807")
+    fraud = day | dict(vendor="Delta Supplies 13", invoice_number="DE-5512", po_id="PO100017", item="Laptop", quantity=51, unit_price=846.43, invoice_amount=43167.93,
+                       account="555000333444", ifsc="TEST0888888")
+    (out / "5-honest.pdf").write_bytes(pdf(lotus, 0))
+    (out / "6-honest-photo.jpg").write_bytes(photo(pdf(apex, 1), 4))
+    (out / "7-too-many-items.pdf").write_bytes(pdf(extra, 2))
+    (out / "8-fake-account-and-price.pdf").write_bytes(pdf(fraud, 3))
 
 
 if __name__ == "__main__":
