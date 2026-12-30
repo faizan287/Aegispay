@@ -2,18 +2,17 @@ import { CircleCheck, Clock, Plus, ShieldAlert, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Dashboard, Decision, User } from "../api";
-import { count, date, Loading, money, Panel, ruleName, Tile, useLoad } from "../ui";
-import { PaymentTable } from "./Payments";
+import { count, date, Loading, money, Panel, Tile, useLoad } from "../ui";
 
 export function DashboardPage({ user }: { user: User }) {
   const { data: d, error } = useLoad<Dashboard>("/dashboard");
   if (!d) return <Loading error={error} />;
-  const most = Math.max(1, ...d.reasons.map((r) => r.n)), hour = new Date().getHours();
+  const hour = new Date().getHours();
   return (
     <>
-      <div className="title"><div><p className="quiet">Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, {user.username}</p><h1>Overview</h1></div><Link className="button" to="/new"><Plus aria-hidden />New payment</Link></div>
+      <div className="title"><div><p className="quiet">Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, {user.username}</p><h1>Dashboard</h1></div><Link className="button" to="/new"><Plus aria-hidden />New payment</Link></div>
       <dl className="tiles">
-        <Tile icon={<ShieldAlert />} tone="bad" name="Waiting for a person" to="/payments?status=WAITING" value={count(d.held + d.blocked)}>{count(d.held)} held, {count(d.blocked)} blocked</Tile>
+        <Tile icon={<ShieldAlert />} tone="bad" name="Waiting for review" to="/review" value={count(d.held + d.blocked)}>{count(d.held)} held, {count(d.blocked)} blocked</Tile>
         <Tile icon={<Wallet />} tone="warn" name="Money waiting" value={money(Math.round(d.money_waiting))}>Not released until reviewed</Tile>
         <Tile icon={<Clock />} name="Ready to pay" to="/payments?status=RELEASED" value={count(d.released)}>{money(Math.round(d.money_ready))}, allowed by AegisPay</Tile>
         <Tile icon={<CircleCheck />} tone="good" name="Paid" to="/payments?status=PAID" value={count(d.paid)}>{count(d.rejected)} rejected, {money(Math.round(d.money_rejected))} stopped for good</Tile>
@@ -22,16 +21,6 @@ export function DashboardPage({ user }: { user: User }) {
         <StoppedChart days={d.by_day} />
         <Decisions list={d.decisions} />
       </div>
-      <Panel title="Most urgent" side={<Link to="/payments?status=WAITING">See all {count(d.held + d.blocked)}</Link>}>
-        <PaymentTable rows={d.urgent} empty="Nothing is waiting. Every payment has been handled." />
-      </Panel>
-      <Panel title="Why payments are stopped">
-        <p className="quiet">Times each reason was serious enough to stop a payment. One payment can have several.</p>
-        <ul className="bars">
-          {d.reasons.map((r) => <li key={r.rule}><span>{ruleName(r.rule)}</span><div><i><b style={{ width: `${(r.n / most) * 100}%` }} /></i><em>{count(r.n)}</em></div></li>)}
-        </ul>
-      </Panel>
-      <p className="quiet">{count(d.imported)} older payments were imported as history. {d.model_version ? `Machine learning models: version ${d.model_version}.` : "No trained models found, so only the rules are used."}</p>
     </>
   );
 }

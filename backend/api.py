@@ -203,8 +203,8 @@ def dashboard(cur: Cur, user: User):
 
 @app.get("/api/payments")
 def payments(cur: Cur, user: User, status: Literal["", "WAITING", "HELD", "BLOCKED", "RELEASED", "REJECTED", "PAID"] = "", search: Annotated[str, Query(max_length=64)] = "",
-             page: Annotated[int, Query(ge=1, le=10**6)] = 1):
-    return s.clean(s.listing(cur, status, search, page))
+             page: Annotated[int, Query(ge=1, le=10**6)] = 1, size: Annotated[int, Query(ge=1, le=100)] = 25):
+    return s.clean(s.listing(cur, status, search, page, size))
 
 
 @app.post("/api/payments", status_code=201)
@@ -253,6 +253,16 @@ def bank(cur: Cur, user: User, page: Annotated[int, Query(ge=1, le=10**6)] = 1):
 
 
 # ---------- vendors ----------
+@app.get("/api/reports")
+def reports(cur: Cur, user: User):
+    return s.clean(s.reports(cur))
+
+
+@app.get("/api/directory")
+def directory(cur: Cur, user: User, search: Annotated[str, Query(max_length=64)] = "", identity: Literal["", "yes", "no"] = "", page: Annotated[int, Query(ge=1, le=10**6)] = 1):
+    return s.directory(cur, search, identity, page)
+
+
 @app.get("/api/vendors")
 def vendors(cur: Cur, user: User, search: Annotated[str, Query(max_length=64)] = ""):
     like = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -297,9 +307,9 @@ def replay(cur: Cur, user: User, changes: Annotated[dict[str, float], Body(embed
 
 # ---------- audit ----------
 @app.get("/api/audit")
-def audit(cur: Cur, user: User, page: Annotated[int, Query(ge=1, le=10**6)] = 1):
-    return {"total": s.one(cur, "SELECT count(*) AS n FROM audit_log")["n"], "page": page,
-            "items": s.rows(cur, "SELECT * FROM audit_log ORDER BY audit_id DESC LIMIT 50 OFFSET %s", (page - 1) * 50)}
+def audit(cur: Cur, user: User, search: Annotated[str, Query(max_length=64)] = "", actor: Annotated[str, Query(max_length=64)] = "",
+          event: Annotated[str, Query(max_length=64)] = "", page: Annotated[int, Query(ge=1, le=10**6)] = 1):
+    return s.audit_entries(cur, search, actor, event, page)
 
 
 @app.get("/api/audit/verify")

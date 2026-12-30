@@ -3,58 +3,55 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type Contact, type Details, type Policy, type Simulation, type User } from "../api";
 import { AuditList } from "./Audit";
-import { Badge, BillImage, date, ErrorNote, Loading, money, Panel, ruleName, time, useAction, useLoad } from "../ui";
+import { Badge, BillImage, date, ErrorNote, Loading, money, Panel, ruleName, TabLinks, time, useAction, useLoad } from "../ui";
 
 export function PaymentPage({ user }: { user: User }) {
-  const { id } = useParams();
+  const { id, tab = "" } = useParams();
   const { data: d, error, set } = useLoad<Details>("/payments/" + encodeURIComponent(id!));
   if (!d || error) return <Loading error={error} />;
   if (d.payment.payment_id !== id) return <Loading />;
-  const p = d.payment, a = d.assessment, waiting = p.status === "HELD" || p.status === "BLOCKED";
+  const p = d.payment, a = d.assessment, waiting = p.status === "HELD" || p.status === "BLOCKED", base = "/payments/" + p.payment_id;
+  const tabs = [["", "Summary"], ...(a ? [["models", "Model opinion"]] : []), ["documents", "Documents"], ...(a ? [["what-if", "What if"], ["decision", "Decision"]] : []), ["history", "History"]] as [string, string][];
+  const now = tabs.some(([t]) => t === tab) ? tab : "";
   return (
     <>
       <div className="title">
         <div><h1>{money(p.amount)} to {p.vendor_name}</h1><p className="quiet">{p.payment_id} · invoice {p.invoice_number} · requested {time(p.requested_at)}{p.submitted_by_name && ` by ${p.submitted_by_name}`}</p></div>
         <Badge of={p.status} />
       </div>
-      {!a ? <p className="note">This payment was made before AegisPay was installed, so it was never checked.</p> : (
+      <TabLinks base={base} now={now} tabs={tabs} label="Parts of this payment" />
+      {now === "" && (!a ? <p className="note">This payment was made before AegisPay was installed, so it was never checked.</p> : (
         <>
           <Pay d={d} done={set} />
           <Score d={d} />
-          <div className="two wide-left">
-            <div>
-              <Panel title="Evidence">
-                <p className="quiet">Found by the rules. Anyone can check these on the documents.</p>
-                {d.factors!.every((f) => f.rule.startsWith("model_")) && <p>No rule found a problem.</p>}
-                <ul className="findings">
-                  {d.factors!.filter((f) => !f.rule.startsWith("model_")).map((f) => <li key={f.rule}><span>{f.reason}</span><b>+{f.points}</b>{f.minimum_decision && <Badge of={f.minimum_decision} />}</li>)}
-                </ul>
-                {a.explanation.not_checked.length > 0 && <div className="note"><b>Not checked</b> (missing data, so not proven safe)<ul>{a.explanation.not_checked.map((t) => <li key={t}>{ruleName(t)}</li>)}</ul></div>}
-                {a.low_confidence && <p className="note">New vendor with little history, so this score is less certain.</p>}
-              </Panel>
-              <Models a={a} holds={d.factors!.map((f) => f.rule)} />
-            </div>
-            <div>
-              <Documents d={d} />
-              {d.bill && <Panel title="The bill"><p className="quiet">{d.bill.filename}. Click it to see it full size.</p><div className="thumb"><BillImage id={d.bill.document_id} /></div></Panel>}
-              <Panel title="Who to contact">
-                <p className="quiet">Use only a safe contact to confirm a bank change. AegisPay does not call or email anyone.</p>
-                <Contacts list={d.contacts} />
-              </Panel>
-            </div>
-          </div>
-          <div className="two">
-            {/* The key clears both forms when another payment is opened. */}
-            <WhatIf key={"w" + p.payment_id} d={d} />
-            <Panel title="Decision">
-              {waiting ? <Review key={"r" + p.payment_id} d={d} user={user} done={set} />
-                : d.reviews!.length === 0 ? <p>Approved automatically. No review was needed.</p>
-                : d.reviews!.map((r) => <p key={r.review_id}><b>{r.username}</b> {r.decision === "APPROVE" ? "released" : "rejected"} this payment on {time(r.reviewed_at)}:<br />“{r.comments}”</p>)}
-            </Panel>
-          </div>
+          <Panel title={d.factors!.some((f) => !f.rule.startsWith("model_")) ? "Problems found" : "No rule found a problem"} side={waiting && <Link to={base + "/decision"}>Review it</Link>}>
+            <ul className="findings">
+              {d.factors!.filter((f) => !f.rule.startsWith("model_")).map((f) => <li key={f.rule}><span>{f.reason}</span><b>+{f.points}</b></li>)}
+            </ul>
+            {a.explanation.not_checked.length > 0 && <p className="quiet">Not checked, because data is missing: {a.explanation.not_checked.map((t) => ruleName(t).toLowerCase()).join(", ")}.</p>}
+            {a.low_confidence && <p className="note">New vendor with little history, so this score is less certain.</p>}
+          </Panel>
         </>
-      )}
-      <div className="two">
+      ))}
+      {now === "models" && <Models a={a!} holds={d.factors!.map((f) => f.rule)} />}
+      {now === "documents" && <div className={d.bill ? "two" : ""}><Documents d={d} />
+        {d.bill && <Panel title="The bill"><p className="quiet">{d.bill.filename}. Click it to see it full size.</p><BillImage id={d.bill.document_id} /></Panel>}</div>}
+      {/* Both forms stay in place while hidden, so changing tabs does not lose what was typed. The key clears them for another payment. */}
+      {a && <div hidden={now !== "what-if"}><WhatIf key={"w" + p.payment_id} d={d} /></div>}
+      {a && <div hidden={now !== "decision"}><div className="two wide-left">
+        <Panel title={waiting ? "Your decision" : "Decision"}>
+          {waiting ? <Review key={"r" + p.payment_id} d={d} user={user} done={set} />
+            : d.reviews!.length === 0 ? <p>Approved automatically. No review was needed.</p>
+            : d.reviews!.map((r) => <p key={r.review_id}><b>{r.username}</b> {r.decision === "APPROVE" ? "released" : "rejected"} this payment on {time(r.reviewed_at)}:<br />“{r.comments}”</p>)}
+          {p.status === "RELEASED" && <Link className="button" to={base}>Go to payment</Link>}
+        </Panel>
+        <Panel title="Who to contact">
+          <p className="quiet">Use only a safe contact to confirm a bank change. AegisPay does not call or email anyone.</p>
+          <Contacts list={d.contacts} />
+        </Panel>
+      </div></div>}
+      {now === "history" && <div className="two">
+        <Panel title="What happened"><AuditList items={d.audit} /></Panel>
         <Panel title="Earlier payments to this vendor">
           <div className="scroll short"><table><tbody>
             {d.history.filter((h) => h.payment_id !== p.payment_id).map((h) => (
@@ -62,8 +59,7 @@ export function PaymentPage({ user }: { user: User }) {
             ))}
           </tbody></table></div>
         </Panel>
-        <Panel title="History of this payment"><AuditList items={d.audit} /></Panel>
-      </div>
+      </div>}
     </>
   );
 }
@@ -104,7 +100,7 @@ function Score({ d }: { d: Details }) {
           <u style={{ left: hold + "%" }}><span>Hold from {hold}</span></u><u style={{ left: block + "%" }}><span>Block above {block}</span></u>
         </div>
         <p className="legend">{parts.map(([name, v, max, c]) => <span key={name}><i className={c} />{name} <b>{Math.round(v * 10) / 10}</b> of {max}</span>)}</p>
-        {sum !== a.risk_score && Math.abs(sum - a.risk_score) > 1 && <p className="quiet">The parts add up to {sum}, but a finding below requires at least this decision, so the score was moved to {a.risk_score}.</p>}
+        {sum !== a.risk_score && Math.abs(sum - a.risk_score) > 1 && <p className="quiet">The parts add up to {sum}, but one finding requires at least this decision, so the score was moved to {a.risk_score}.</p>}
       </div>
     </section>
   );
@@ -193,25 +189,36 @@ function WhatIf({ d }: { d: Details }) {
   const { busy, error, run } = useAction();
   const policy: Policy = Object.fromEntries(Object.entries(typed).filter(([k, v]) => v.trim() !== "" && Number(v) !== d.policy![k]).map(([k, v]) => [k, Number(v)]));
   const change = <T,>(f: (v: T) => void) => (v: T) => { setR(null); f(v); };
+  const bars = [["Now", d.assessment!.risk_score, d.assessment!.decision], ...(r ? [["After", r.after.score, r.after.decision]] : [])] as [string, number, string][];
+  const hold = policy.hold_from ?? d.policy!.hold_from, block = policy.block_above ?? d.policy!.block_above;
   return (
-    <Panel title="What if…">
-      <p className="quiet">A simulation. The real payment does not change.</p>
-      <CheckList d={d} checks={checks} setChecks={change(setChecks)} contact={contact} setContact={change(setContact)} />
-      <details><summary>Try different policy settings</summary><div className="fields">
-        {SETTINGS.map(([k, name]) => <label key={k}>{name}<input type="number" min="1" step="any" placeholder={String(d.policy![k])} value={typed[k] ?? ""} onChange={(e) => change(setTyped)({ ...typed, [k]: e.target.value })} /></label>)}
-      </div></details>
-      <ErrorNote>{error}</ErrorNote>
-      <button className="second" disabled={busy || (!checks.length && !Object.keys(policy).length) || (checks.includes("bank_confirmed") && !contact)}
-        onClick={() => { setR(null); void run(async () => setR(await api(`/payments/${d.payment.payment_id}/what-if`, { checks, policy, contact_id: contact || null }))); }}>Simulate</button>
-      {r && (
-        <div className="result" role="status">
-          <p className="change"><strong>{r.before.score}</strong><Badge of={r.before.decision} /><span aria-label="becomes">→</span><strong>{r.after.score}</strong><Badge of={r.after.decision} /></p>
-          {r.diff.settled.length > 0 && <><b>Settled</b><ul>{r.diff.settled.map((t) => <li key={t}>{t}</li>)}</ul></>}
-          {r.diff.new.length > 0 && <><b>New or changed</b><ul>{r.diff.new.map((t) => <li key={t}>{t}</li>)}</ul></>}
-          {!r.diff.settled.length && !r.diff.new.length && <p>None of the reasons change.</p>}
+    <div className="two whatif">
+      <Panel title="What if…">
+        <p className="quiet">A simulation. The real payment does not change.</p>
+        <CheckList d={d} checks={checks} setChecks={change(setChecks)} contact={contact} setContact={change(setContact)} />
+        <details><summary>Try different policy settings</summary><div className="fields">
+          {SETTINGS.map(([k, name]) => <label key={k}>{name}<input type="number" min="1" step="any" placeholder={String(d.policy![k])} value={typed[k] ?? ""} onChange={(e) => change(setTyped)({ ...typed, [k]: e.target.value })} /></label>)}
+        </div></details>
+        <ErrorNote>{error}</ErrorNote>
+        <button disabled={busy || (!checks.length && !Object.keys(policy).length) || (checks.includes("bank_confirmed") && !contact)}
+          onClick={() => { setR(null); void run(async () => setR(await api(`/payments/${d.payment.payment_id}/what-if`, { checks, policy, contact_id: contact || null }))); }}>Simulate</button>
+      </Panel>
+      <Panel title="Risk score">
+        <div className="compare" role="img" aria-label={bars.map(([n, v]) => `${n}: ${v}`).join(", ")}>
+          {([["Hold from", hold], ["Block above", block]] as const).map(([n, v]) => <u key={n} style={{ bottom: v + "%" }}><span>{n} {v}</span></u>)}
+          {bars.map(([n, v, dec]) => <div key={n}><b className={dec} style={{ height: Math.max(v, 1) + "%" }}><em>{v}</em></b><span>{n}</span></div>)}
+          {!r && <div className="empty"><b /><span>After</span></div>}
         </div>
-      )}
-    </Panel>
+        {!r ? <p className="quiet">Choose what to change, then press Simulate.</p> : (
+          <div className="result" role="status">
+            <p className="change"><strong>{r.before.score}</strong><Badge of={r.before.decision} /><span aria-label="becomes">→</span><strong>{r.after.score}</strong><Badge of={r.after.decision} /></p>
+            {r.diff.settled.length > 0 && <><b>Settled</b><ul>{r.diff.settled.map((t) => <li key={t}>{t}</li>)}</ul></>}
+            {r.diff.new.length > 0 && <><b>New or changed</b><ul>{r.diff.new.map((t) => <li key={t}>{t}</li>)}</ul></>}
+            {!r.diff.settled.length && !r.diff.new.length && <p>None of the reasons change.</p>}
+          </div>
+        )}
+      </Panel>
+    </div>
   );
 }
 

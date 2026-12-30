@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api, type Decision, type Status } from "./api";
 
@@ -56,7 +57,7 @@ export function Face({ name, kind = "" }: { name: string; kind?: string }) {
 export const Named = ({ name, children }: { name: string; children: ReactNode }) => <div className="named"><Face name={name} /><div>{children}</div></div>;
 
 export function Tile({ icon, tone = "", name, to, value, children }: { icon: ReactNode; tone?: string; name: string; to?: string; value: string; children?: ReactNode }) {
-  return <div className={"tile " + tone}><dt><i aria-hidden>{icon}</i>{to ? <Link to={to}>{name}</Link> : name}</dt><dd>{value}</dd>{children && <small>{children}</small>}</div>;
+  return <div className={"tile " + tone}><dt><i aria-hidden>{icon}</i>{to ? <><Link to={to}>{name}</Link><u aria-hidden><ArrowUpRight /></u></> : name}</dt><dd>{value}</dd>{children && <small>{children}</small>}</div>;
 }
 
 /** The score, with a bar in the colour of the decision. */
@@ -73,12 +74,40 @@ export function Panel({ title, side, children, className = "" }: { title?: strin
 
 export function Pager({ page, total, size, go }: { page: number; total: number; size: number; go: (p: number) => void }) {
   const last = Math.max(1, Math.ceil(total / size));
+  if (last === 1) return null;
+  const shown = [...new Set([1, page - 1, page, page + 1, last])].filter((n) => n >= 1 && n <= last);
   return (
     <nav className="pager" aria-label="Pages">
-      <span>Page {count(page)} of {count(last)}</span>
-      <div><button className="second" disabled={page <= 1} onClick={() => go(page - 1)}>Previous</button><button className="second" disabled={page >= last} onClick={() => go(page + 1)}>Next</button></div>
+      <span>{count((page - 1) * size + 1)}–{count(Math.min(page * size, total))} of {count(total)}</span>
+      <div>
+        <button aria-label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}><ArrowLeft aria-hidden /></button>
+        {shown.map((n, i) => <Fragment key={n}>{i > 0 && n - shown[i - 1] > 1 && <span aria-hidden>…</span>}<button aria-label={"Page " + n} aria-current={n === page ? "page" : undefined} onClick={() => go(n)}>{count(n)}</button></Fragment>)}
+        <button aria-label="Next page" disabled={page >= last} onClick={() => go(page + 1)}><ArrowRight aria-hidden /></button>
+      </div>
     </nav>
   );
+}
+
+/** Tabs that are real addresses, so Back and links work. */
+export function TabLinks({ base, now, tabs, label }: { base: string; now: string; tabs: readonly (readonly [string, string])[]; label: string }) {
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => { bar.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" }); }, [now]);   // on a phone the tabs scroll sideways
+  return <nav ref={bar} className="subnav" aria-label={label}>{tabs.map(([id, name]) => <Link key={id} to={base + (id && "/" + id)} aria-current={id === now ? "page" : undefined}>{name}</Link>)}</nav>;
+}
+
+export const Steps = ({ now, names }: { now: number; names: string[] }) => (
+  <ol className="steps">{names.map((n, i) => <li key={n} className={i < now ? "done" : i === now ? "now" : ""} aria-current={i === now ? "step" : undefined}><i aria-hidden>{i < now ? "✓" : i + 1}</i>{n}</li>)}</ol>
+);
+
+/** Upright bars, each with its own number. */
+export function Columns({ data, tall }: { data: { label: string; value: number; show?: string }[]; tall?: number }) {
+  const most = Math.max(1, ...data.map((d) => d.value));
+  return <div className="columns" style={{ height: tall ?? 230 }}>{data.map((d) => <div key={d.label}><p><em style={{ bottom: `${(d.value / most) * 100}%` }}>{d.show ?? count(d.value)}</em><b style={{ height: `${(d.value / most) * 100}%` }} /></p><span>{d.label}</span></div>)}</div>;
+}
+
+export function Bars({ data }: { data: { key: string; label: ReactNode; value: number }[] }) {
+  const most = Math.max(1, ...data.map((d) => d.value));
+  return <ul className="bars">{data.map((d) => <li key={d.key}><span>{d.label}</span><div><i><b style={{ width: `${(d.value / most) * 100}%` }} /></i><em>{count(d.value)}</em></div></li>)}</ul>;
 }
 
 /** The uploaded bill as a picture. It needs the login, so a plain <img src> would not work. */

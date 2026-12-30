@@ -334,7 +334,7 @@ def pay(cur, user, payment_id):
     return t, None
 
 
-def bank(cur, page=1, size=25):
+def bank(cur, page=1, size=10):
     n = one(cur, "SELECT count(*) AS n, coalesce(sum(amount), 0) AS paid FROM bank_transfers")
     return {"balance": OPENING_BALANCE - n["paid"], "paid": n["paid"], "total": n["n"], "page": page,
             "transfers": rows(cur, """SELECT t.*, v.vendor_name, u.username FROM bank_transfers t JOIN payments USING (payment_id) JOIN invoices USING (invoice_id)
@@ -499,13 +499,49 @@ def listing(cur, status="", search="", page=1, size=25):
         args.append(status)
     if search:
         where.append("(p.payment_id ILIKE %s OR i.invoice_number ILIKE %s OR v.vendor_name ILIKE %s OR v.vendor_id ILIKE %s)")
-        args += ["%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"] * 4
+        args += [like(search)] * 4
     base = f"FROM payments p JOIN invoices i USING (invoice_id) JOIN vendors v USING (vendor_id) {LATEST} WHERE " + " AND ".join(where)
     order = "a.risk_score DESC, p.requested_at DESC" if status == "WAITING" else "p.requested_at DESC"
     return {"total": one(cur, "SELECT count(*) AS n " + base, *args)["n"], "page": page,
             "items": rows(cur, f"""SELECT p.payment_id, p.amount, p.requested_at, p.status, i.invoice_number, v.vendor_id, v.vendor_name, a.risk_score,
                                    a.decision, a.explanation->>'summary' AS summary {base} ORDER BY {order}, p.payment_id LIMIT %s OFFSET %s""",
                           *args, size, (page - 1) * size)}
+
+
+def reports(cur):
+    stopped = "(SELECT DISTINCT ON (payment_id) payment_id, decision, risk_score FROM risk_assessments ORDER BY payment_id, assessment_id DESC) a"
+    return {
+        "weeks": rows(cur, """SELECT * FROM (SELECT date_trunc('week', requested_at)::date AS week, count(*) AS n, sum(amount) AS money FROM payments
+                              WHERE NOT imported GROUP BY 1 ORDER BY 1 DESC LIMIT 8) w ORDER BY week"""),
+        "scores": rows(cur, f"SELECT least(risk_score / 10, 9)::int AS band, count(*) AS n FROM {stopped} WHERE decision <> 'APPROVE' GROUP BY 1 ORDER BY 1"),
+        "vendors": rows(cur, f"""SELECT v.vendor_id, v.vendor_name, count(*) AS n FROM {stopped} JOIN payments USING (payment_id) JOIN invoices USING (invoice_id) JOIN vendors v USING (vendor_id)
+                                 WHERE decision <> 'APPROVE' GROUP BY 1, 2 ORDER BY 3 DESC, 2 LIMIT 6"""),
+        "reasons": rows(cur, "SELECT rule, count(*) AS n FROM risk_factors WHERE minimum_decision IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 8")}
+
+
+def like(text):
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def directory(cur, search, identity, page, size=10):
+    where = "(vendor_id ILIKE %s OR vendor_name ILIKE %s)" + {"yes": " AND kyc_verified", "no": " AND NOT kyc_verified"}.get(identity, "")
+    args = [like(search)] * 2
+    return {"total": one(cur, "SELECT count(*) AS n FROM vendors WHERE " + where, *args)["n"], "page": page,
+            "items": rows(cur, f"""SELECT vendor_id, vendor_name, category, registered_at, kyc_verified,
+                                     (SELECT count(*) FROM payments p JOIN invoices i USING (invoice_id) WHERE i.vendor_id = v.vendor_id AND p.status IN ('HELD', 'BLOCKED')) AS waiting
+                                   FROM vendors v WHERE {where} ORDER BY waiting DESC, vendor_name, vendor_id LIMIT %s OFFSET %s""", *args, size, (page - 1) * size)}
+
+
+def audit_entries(cur, search, actor, event, page, size=10):
+    where, args = ["TRUE"], []
+    for sql, value in (("payment_id ILIKE %s", search and like(search)), ("actor = %s", actor), ("event = %s", event)):
+        if value:
+            where.append(sql)
+            args.append(value)
+    where = " AND ".join(where)
+    return {"total": one(cur, "SELECT count(*) AS n FROM audit_log WHERE " + where, *args)["n"], "page": page,
+            "actors": [r["actor"] for r in rows(cur, "SELECT DISTINCT actor FROM audit_log ORDER BY 1")],
+            "items": rows(cur, f"SELECT * FROM audit_log WHERE {where} ORDER BY audit_id DESC LIMIT %s OFFSET %s", *args, size, (page - 1) * size)}
 
 
 def verify_audit(cur):
