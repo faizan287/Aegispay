@@ -14,7 +14,7 @@ export function DashboardPage() {
       <dl className="tiles">
         <div><dt><Link to="/payments?status=WAITING">Waiting for a person</Link></dt><dd>{count(d.held + d.blocked)}</dd><small>{count(d.held)} held, {count(d.blocked)} blocked</small></div>
         <div><dt>Money waiting</dt><dd>{money(Math.round(d.money_waiting))}</dd><small>not released until reviewed</small></div>
-        <div><dt><Link to="/payments?status=RELEASED">Ready to pay</Link></dt><dd>{count(d.released)}</dd><small>{money(Math.round(d.money_ready))}, allowed by AegisPay</small></div>
+        <div><dt><Link to="/payments?status=RELEASED">Ready to pay</Link></dt><dd>{count(d.released)}</dd><small>{money(Math.round(d.money_ready))}, for you to pay</small></div>
         <div><dt>Paid</dt><dd>{count(d.paid)}</dd><small>{count(d.rejected)} rejected, {money(Math.round(d.money_rejected))} stopped for good</small></div>
       </dl>
       <Panel title="Most urgent" side={<Link to="/payments?status=WAITING">See all {count(d.held + d.blocked)}</Link>}>

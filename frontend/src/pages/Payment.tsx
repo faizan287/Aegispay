@@ -18,7 +18,7 @@ export function PaymentPage({ user }: { user: User }) {
       </div>
       {!a ? <p className="note">This payment was made before AegisPay was installed, so it was never checked.</p> : (
         <>
-          <Pay d={d} done={set} />
+          <Pay d={d} user={user} done={set} />
           <Score d={d} />
           <div className="two wide-left">
             <div>
@@ -68,12 +68,15 @@ export function PaymentPage({ user }: { user: User }) {
 }
 
 /** The firewall in one line: may this money leave, and if not, who can change that? */
-function Pay({ d, done }: { d: Details; done: (d: Details) => void }) {
+function Pay({ d, user, done }: { d: Details; user: User; done: (d: Details) => void }) {
   const { busy, error, run } = useAction();
-  const p = d.payment, open = p.status === "RELEASED";
+  const p = d.payment, own = p.submitted_by === user.user_id;
+  const released = d.reviews?.find((r) => r.decision === "APPROVE")?.username;
+  const payer = p.submitted_by ? own : released !== user.username;      // the same rule as in the backend
+  const open = p.status === "RELEASED" && payer;
   const text = {
-    RELEASED: "AegisPay allows this payment. You can send it now.",
-    HELD: "Paused. Another clerk or the manager must review it before it can be paid.",
+    RELEASED: open ? (released ? `Released by ${released}. You can pay it now.` : "AegisPay allows this payment. You can send it now.") : p.submitted_by ? `Ready. Waiting for ${p.submitted_by_name} to pay it, because they requested it.` : "You released this payment, so someone else must pay it.",
+    HELD: own ? "Sent for review. Another clerk or the manager must release it, then you can pay it." : `Paused. Release or reject it below.${p.submitted_by_name ? ` If you release it, ${p.submitted_by_name} pays it.` : ""}`,
     BLOCKED: "Blocked. Only the manager can release it.",
     REJECTED: "Rejected. This payment will not be paid.",
     PENDING: "Not checked yet.",

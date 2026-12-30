@@ -212,7 +212,18 @@ def test_a_stopped_payment_is_paid_only_after_the_right_person_releases_it(clien
     ok = dict(decision="APPROVE", comments="Price rise confirmed by buyer", checks=["order_corrected"])
     assert client.post(f"/api/payments/{pid}/review", json=ok, headers=as_["clerk1"]).status_code == 403
     assert client.post(f"/api/payments/{pid}/review", json=ok, headers=as_["clerk2"]).status_code == 200
+    ready = lambda who: pid in [p["payment_id"] for p in client.get("/api/payments?status=RELEASED", headers=as_[who]).json()["items"]]
+    assert ready("clerk1") and not ready("clerk2") and not ready("manager")
+    r = client.post(f"/api/payments/{pid}/pay", headers=as_["clerk2"])
+    assert r.status_code == 409 and "Only clerk1" in r.json()["detail"]                       # who releases it does not pay it
     assert client.post(f"/api/payments/{pid}/pay", headers=as_["clerk1"]).json()["payment"]["status"] == "PAID"
+    # An older payment with no recorded requester: whoever released it still cannot pay it.
+    old = next(p for p in client.get("/api/payments?status=HELD", headers=as_["clerk1"]).json()["items"] if p["submitted_by_name"] is None and not any(
+        c["id"] == "bank_confirmed" and c["relevant"] for c in client.get(f"/api/payments/{p['payment_id']}", headers=as_["clerk1"]).json()["checks"]))["payment_id"]
+    assert client.post(f"/api/payments/{old}/review", json=ok | dict(checks=[]), headers=as_["clerk1"]).status_code == 200
+    r = client.post(f"/api/payments/{old}/pay", headers=as_["clerk1"])
+    assert r.status_code == 409 and "someone else must pay" in r.json()["detail"]
+    assert client.post(f"/api/payments/{old}/pay", headers=as_["clerk2"]).status_code == 200
 
 
 def test_a_night_request_gets_extra_points(client, as_, new_vendor, monkeypatch):

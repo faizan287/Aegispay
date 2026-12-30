@@ -320,11 +320,21 @@ WHY_NOT = {"HELD": "AegisPay has paused this payment. Another clerk or the manag
            "REJECTED": "This payment was rejected and will not be paid.", "PAID": "This payment has already been paid."}
 
 
+# Who may pay p: the person who requested it. A payment with no recorded requester can be paid by anyone except who released it.
+MAY_PAY = """(p.submitted_by = %s OR (p.submitted_by IS NULL AND NOT EXISTS (SELECT 1 FROM reviews r JOIN risk_assessments ra USING (assessment_id)
+              WHERE ra.payment_id = p.payment_id AND r.decision = 'APPROVE' AND r.reviewer_id = %s)))"""
+
+
 def pay(cur, user, payment_id):
     """Send the money. Returns (transfer, None) or (None, reason). A refusal is recorded too, so it must not raise."""
     p = payment(cur, payment_id, lock=True)
     if p["status"] != "RELEASED":
         reason = WHY_NOT.get(p["status"], "AegisPay has not checked this payment yet.")
+    elif not one(cur, f"SELECT {MAY_PAY} AS ok FROM payments p WHERE payment_id = %s", user["user_id"], user["user_id"], payment_id)["ok"]:
+        reason = f"Only {p['submitted_by_name']}, who requested this payment, can pay it." if p["submitted_by"] else "You released this payment, so someone else must pay it."
+    else:
+        reason = None
+    if reason:
         audit(cur, "PAY_REFUSED", user["username"], {"status": p["status"], "reason": reason}, payment_id)
         return None, reason
     t = one(cur, """INSERT INTO bank_transfers (transfer_id, payment_id, account_number, ifsc, amount, paid_by)
@@ -473,13 +483,15 @@ def review(cur, user, payment_id, decision, comments, checks, contact_id):
 
 
 # ---------- lists ----------
-def dashboard(cur):
-    n = one(cur, f"""SELECT count(*) AS assessed, count(*) FILTER (WHERE p.status = 'RELEASED') AS released, count(*) FILTER (WHERE p.status = 'PAID') AS paid,
-                       coalesce(sum(p.amount) FILTER (WHERE p.status = 'RELEASED'), 0) AS money_ready, count(*) FILTER (WHERE p.status = 'HELD') AS held,
+def dashboard(cur, user):
+    n = one(cur, f"""SELECT count(*) AS assessed, count(*) FILTER (WHERE p.status = 'PAID') AS paid,
+                       count(*) FILTER (WHERE p.status = 'HELD') AS held,
                        count(*) FILTER (WHERE p.status = 'BLOCKED') AS blocked, count(*) FILTER (WHERE p.status = 'REJECTED') AS rejected,
                        coalesce(sum(p.amount) FILTER (WHERE p.status IN ('HELD','BLOCKED')), 0) AS money_waiting,
                        coalesce(sum(p.amount) FILTER (WHERE p.status = 'REJECTED'), 0) AS money_rejected
                      FROM payments p WHERE NOT imported AND status <> 'PENDING'""")
+    n |= one(cur, f"SELECT count(*) AS released, coalesce(sum(amount), 0) AS money_ready FROM payments p WHERE NOT imported AND status = 'RELEASED' AND {MAY_PAY}",
+             user["user_id"], user["user_id"])             # only what this user can pay
     return n | {
         "imported": one(cur, "SELECT count(*) AS n FROM payments WHERE imported")["n"],
         "decisions": rows(cur, "SELECT decision, count(*) AS n FROM (SELECT DISTINCT ON (payment_id) decision FROM risk_assessments ORDER BY payment_id, assessment_id DESC) d GROUP BY 1"),
@@ -489,13 +501,16 @@ def dashboard(cur):
         "urgent": listing(cur, "WAITING", "", 1, 6)["items"]}
 
 
-def listing(cur, status="", search="", page=1, size=25):
+def listing(cur, status="", search="", page=1, size=25, user=None):
     where, args = ["NOT p.imported"], []
     if status == "WAITING":
         where.append("p.status IN ('HELD','BLOCKED')")
     elif status:
         where.append("p.status = %s")
         args.append(status)
+        if status == "RELEASED" and user:                  # ready for this user to pay
+            where.append(MAY_PAY)
+            args += [user["user_id"]] * 2
     if search:
         where.append("(p.payment_id ILIKE %s OR i.invoice_number ILIKE %s OR v.vendor_name ILIKE %s OR v.vendor_id ILIKE %s)")
         args += ["%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"] * 4
@@ -503,6 +518,7 @@ def listing(cur, status="", search="", page=1, size=25):
     order = "a.risk_score DESC, p.requested_at DESC" if status == "WAITING" else "p.requested_at DESC"
     return {"total": one(cur, "SELECT count(*) AS n " + base, *args)["n"], "page": page,
             "items": rows(cur, f"""SELECT p.payment_id, p.amount, p.requested_at, p.status, i.invoice_number, v.vendor_id, v.vendor_name, a.risk_score,
+                                   (SELECT username FROM users WHERE user_id = p.submitted_by) AS submitted_by_name,
                                    a.decision, a.explanation->>'summary' AS summary {base} ORDER BY {order}, p.payment_id LIMIT %s OFFSET %s""",
                           *args, size, (page - 1) * size)}
 

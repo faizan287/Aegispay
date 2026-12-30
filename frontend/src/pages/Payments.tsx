@@ -12,7 +12,7 @@ export function PaymentTable({ rows, empty }: { rows: Row[]; empty: string }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.payment_id}>
-              <td><Link to={"/payments/" + r.payment_id}>{r.payment_id}</Link><small>{time(r.requested_at)}</small></td>
+              <td><Link to={"/payments/" + r.payment_id}>{r.payment_id}</Link><small>{time(r.requested_at)}{r.submitted_by_name && `, by ${r.submitted_by_name}`}</small></td>
               <td>{r.vendor_name}<small>{r.invoice_number}</small></td>
               <td className="num">{money(r.amount)}</td>
               <td className="num strong">{r.risk_score ?? "–"}</td>

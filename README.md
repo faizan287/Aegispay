@@ -66,8 +66,8 @@ run `python -m backend.setup --reset`. Every API call is listed at http://localh
 ### Who can do what
 | Payment | Who can review it |
 |---|---|
-| Approved | No review needed: a clerk clicks Pay |
-| On hold | The other clerk or the manager, never the person who entered it |
+| Approved | No review needed: the clerk who entered it clicks Pay |
+| On hold | The other clerk or the manager, never the person who entered it. Once released, the person who entered it pays it |
 | Blocked | Only the manager, and never a payment the manager entered |
 
 No real money moves. The bank is a demo inside this app.

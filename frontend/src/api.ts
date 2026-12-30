@@ -2,7 +2,7 @@
 export type Status = "PENDING" | "HELD" | "BLOCKED" | "RELEASED" | "REJECTED" | "PAID";
 export type Decision = "APPROVE" | "HOLD" | "BLOCK";
 export type User = { user_id: number; username: string; role: "CLERK" | "MANAGER" };
-export type Row = {
+export type Row = { submitted_by_name: string | null;
   payment_id: string; amount: number; requested_at: string; status: Status; invoice_number: string;
   vendor_id: string; vendor_name: string; risk_score: number | null; decision: Decision | null; summary: string | null;
 };
