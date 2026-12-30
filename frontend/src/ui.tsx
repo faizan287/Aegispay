@@ -96,7 +96,7 @@ export function TabLinks({ base, now, tabs, label }: { base: string; now: string
 }
 
 export function Steps({ now, names }: { now: number; names: string[] }) {
-  useEffect(() => window.scrollTo(0, 0), [now]);           // each step starts at the top
+  useEffect(() => { window.scrollTo(0, 0); }, [now]);           // each step starts at the top
   return <ol className="steps">{names.map((n, i) => <li key={n} className={i < now ? "done" : i === now ? "now" : ""} aria-current={i === now ? "step" : undefined}><i aria-hidden>{i < now ? "✓" : i + 1}</i>{n}</li>)}</ol>;
 }
 
