@@ -11,7 +11,7 @@ export function PaymentPage({ user }: { user: User }) {
   if (!d || error) return <Loading error={error} />;
   if (d.payment.payment_id !== id) return <Loading />;
   const p = d.payment, a = d.assessment, waiting = p.status === "HELD" || p.status === "BLOCKED", base = "/payments/" + p.payment_id;
-  const tabs = [["", "Summary"], ...(a ? [["models", "Model opinion"]] : []), ["documents", "Documents"], ...(a ? [["what-if", "What if"], ["decision", "Decision"]] : []), ["history", "History"]] as [string, string][];
+  const tabs = [["", waiting ? "Review" : "Overview"], ["evidence", "Bill and model details"], ["history", "History"]] as [string, string][];
   const now = tabs.some(([t]) => t === tab) ? tab : "";
   return (
     <>
@@ -22,28 +22,32 @@ export function PaymentPage({ user }: { user: User }) {
       <TabLinks base={base} now={now} tabs={tabs} label="Parts of this payment" />
       {now === "" && (!a ? <p className="note">This payment was made before AegisPay was installed, so it was never checked.</p> : (
         <>
-          <Pay d={d} done={set} />
+          <Pay d={d} user={user} done={set} />
           <Score d={d} />
-          <Panel title={d.factors!.some((f) => !f.rule.startsWith("model_")) ? "Problems found" : "No rule found a problem"} side={waiting && <Link to={base + "/decision"}>Review it</Link>}>
+          <div className="two">
+          <Panel title="Why this decision">
+            {d.factors!.length === 0 && <p>No rule or model found a serious problem.</p>}
             <ul className="findings">
-              {d.factors!.filter((f) => !f.rule.startsWith("model_")).map((f) => <li key={f.rule}><span>{f.reason}</span><b>+{f.points}</b></li>)}
+              {d.factors!.map((f) => <li key={f.rule}><span>{f.reason}</span><b>+{f.points}</b>{f.minimum_decision && <Badge of={f.minimum_decision} />}</li>)}
             </ul>
+            {a.explanation.fraud && a.explanation.fraud.raises.length > 0 && a.fraud_points >= 1 && <><h3>What raised the XGBoost estimate most</h3><ul>{a.explanation.fraud.raises.slice(0, 3).map((x) => <li key={x.fact}>{x.text}</li>)}</ul></>}
             {a.explanation.not_checked.length > 0 && <p className="quiet">Not checked, because data is missing: {a.explanation.not_checked.map((t) => ruleName(t).toLowerCase()).join(", ")}.</p>}
             {a.low_confidence && <p className="note">New vendor with little history, so this score is less certain.</p>}
           </Panel>
+          <Documents d={d} />
+          </div>
         </>
       ))}
-      {now === "models" && <Models a={a!} holds={d.factors!.map((f) => f.rule)} />}
-      {now === "documents" && <div className={d.bill ? "two" : ""}><Documents d={d} />
+      {now === "evidence" && <div className={d.bill && a ? "two" : ""}>{a && <Models a={a} holds={d.factors!.map((f) => f.rule)} />}
+        {!a && !d.bill && <Documents d={d} />}
         {d.bill && <Panel title="The bill"><p className="quiet">{d.bill.filename}. Click it to see it full size.</p><BillImage id={d.bill.document_id} /></Panel>}</div>}
       {/* Both forms stay in place while hidden, so changing tabs does not lose what was typed. The key clears them for another payment. */}
-      {a && <div hidden={now !== "what-if"}><WhatIf key={"w" + p.payment_id} d={d} /></div>}
-      {a && <div hidden={now !== "decision"}><div className="two wide-left">
+      {a && <div hidden={now !== ""}><WhatIf key={"w" + p.payment_id} d={d} /></div>}
+      {a && <div hidden={now !== ""}><div className="two wide-left">
         <Panel title={waiting ? "Your decision" : "Decision"}>
           {waiting ? <Review key={"r" + p.payment_id} d={d} user={user} done={set} />
             : d.reviews!.length === 0 ? <p>Approved automatically. No review was needed.</p>
             : d.reviews!.map((r) => <p key={r.review_id}><b>{r.username}</b> {r.decision === "APPROVE" ? "released" : "rejected"} this payment on {time(r.reviewed_at)}:<br />“{r.comments}”</p>)}
-          {p.status === "RELEASED" && <Link className="button" to={base}>Go to payment</Link>}
         </Panel>
         <Panel title="Who to contact">
           <p className="quiet">Use only a safe contact to confirm a bank change. AegisPay does not call or email anyone.</p>
@@ -65,13 +69,13 @@ export function PaymentPage({ user }: { user: User }) {
 }
 
 /** The firewall in one line: may this money leave, and if not, who can change that? */
-function Pay({ d, done }: { d: Details; done: (d: Details) => void }) {
+function Pay({ d, user, done }: { d: Details; user: User; done: (d: Details) => void }) {
   const { busy, error, run } = useAction();
-  const p = d.payment, open = p.status === "RELEASED";
+  const p = d.payment, open = p.status === "RELEASED", own = p.submitted_by === user.user_id;
   const text = {
     RELEASED: "AegisPay allows this payment. You can send it now.",
-    HELD: "Paused. Another clerk or the manager must review it before it can be paid.",
-    BLOCKED: "Blocked. Only the manager can release it.",
+    HELD: own ? "Paused. You submitted it, so another clerk or the manager must review it." : "Paused. Check the reasons below, then release or reject it.",
+    BLOCKED: user.role === "MANAGER" && !own ? "Blocked. Check the reasons below, then release or reject it." : "Blocked. Only the manager can release it.",
     REJECTED: "Rejected. This payment will not be paid.",
     PENDING: "Not checked yet.",
     PAID: d.transfer ? `Paid on ${time(d.transfer.paid_at)}. Transfer ${d.transfer.transfer_id}.` : "Paid.",

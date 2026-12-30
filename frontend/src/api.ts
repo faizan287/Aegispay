@@ -8,7 +8,7 @@ export type Row = {
 };
 export type Dashboard = {
   assessed: number; released: number; paid: number; money_ready: number; held: number; blocked: number; rejected: number; money_waiting: number; money_rejected: number;
-  imported: number; vendors: number; vendors_unverified: number; decisions: { decision: Decision; n: number }[]; by_day: { day: string; decision: Decision; n: number }[]; reasons: { rule: string; n: number }[]; urgent: Row[]; model_version: string | null;
+  mine: number; imported: number; vendors: number; vendors_unverified: number; decisions: { decision: Decision; n: number }[]; by_day: { day: string; decision: Decision; n: number }[]; reasons: { rule: string; n: number }[]; urgent: Row[]; model_version: string | null;
 };
 export type Reports = { weeks: { week: string; n: number; money: number }[]; scores: { band: number; n: number }[]; vendors: { vendor_id: string; vendor_name: string; n: number }[]; reasons: { rule: string; n: number }[] };
 export type Push = { fact: string; text: string; push: number };

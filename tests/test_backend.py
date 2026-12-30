@@ -441,3 +441,14 @@ def test_who_and_what_can_be_registered(client, as_, new_vendor):
     url = f"/api/vendors/{new_vendor[0]}/orders"
     assert client.post(url, json=order | dict(po_id=f"PO{new_vendor[1]}"), headers=as_["manager"]).status_code == 409
     assert client.post(url, json=order | dict(order_date="2999-01-01"), headers=as_["manager"]).status_code == 422
+
+
+def test_each_user_sees_what_they_can_settle(client, as_):
+    get = lambda who, path: client.get("/api/" + path, headers=as_[who]).json()
+    for who, allowed in (("clerk1", {"HELD"}), ("clerk2", {"HELD"}), ("manager", {"HELD", "BLOCKED"})):
+        me, mine = get(who, "me"), get(who, "payments?status=MINE&size=100")
+        assert mine["total"] > 0 and {p["status"] for p in mine["items"]} <= allowed
+        assert [p["risk_score"] for p in mine["items"]] == sorted((p["risk_score"] for p in mine["items"]), reverse=True)
+        assert all(get(who, "payments/" + p["payment_id"])["payment"]["submitted_by"] != me["user_id"] for p in mine["items"][:5])
+        d = get(who, "dashboard")
+        assert d["mine"] == mine["total"] and [p["payment_id"] for p in d["urgent"]] == [p["payment_id"] for p in mine["items"][:5]]

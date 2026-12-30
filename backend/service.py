@@ -473,7 +473,7 @@ def review(cur, user, payment_id, decision, comments, checks, contact_id):
 
 
 # ---------- lists ----------
-def dashboard(cur):
+def dashboard(cur, user):
     n = one(cur, f"""SELECT count(*) AS assessed, count(*) FILTER (WHERE p.status = 'RELEASED') AS released, count(*) FILTER (WHERE p.status = 'PAID') AS paid,
                        coalesce(sum(p.amount) FILTER (WHERE p.status = 'RELEASED'), 0) AS money_ready, count(*) FILTER (WHERE p.status = 'HELD') AS held,
                        count(*) FILTER (WHERE p.status = 'BLOCKED') AS blocked, count(*) FILTER (WHERE p.status = 'REJECTED') AS rejected,
@@ -487,12 +487,16 @@ def dashboard(cur):
         "by_day": rows(cur, """SELECT requested_at::date AS day, a.decision, count(*) AS n FROM payments p JOIN risk_assessments a USING (payment_id)
                                GROUP BY 1, 2 ORDER BY 1 DESC LIMIT 120"""),
         "reasons": rows(cur, "SELECT rule, count(*) AS n FROM risk_factors WHERE minimum_decision IS NOT NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 8"),
-        "urgent": listing(cur, "WAITING", "", 1, 6)["items"]}
+        "mine": listing(cur, "MINE", size=1, user=user)["total"], "urgent": listing(cur, "MINE", size=5, user=user)["items"]}
 
 
-def listing(cur, status="", search="", page=1, size=25):
+def listing(cur, status="", search="", page=1, size=25, user=None):
+    """status MINE is what this user can settle: held payments, blocked ones for the manager, never their own."""
     where, args = ["NOT p.imported"], []
-    if status == "WAITING":
+    if status == "MINE":
+        where.append("p.status = ANY(%s) AND p.submitted_by IS DISTINCT FROM %s")
+        args += [["HELD", "BLOCKED"] if user["role"] == "MANAGER" else ["HELD"], user["user_id"]]
+    elif status == "WAITING":
         where.append("p.status IN ('HELD','BLOCKED')")
     elif status:
         where.append("p.status = %s")
@@ -501,7 +505,7 @@ def listing(cur, status="", search="", page=1, size=25):
         where.append("(p.payment_id ILIKE %s OR i.invoice_number ILIKE %s OR v.vendor_name ILIKE %s OR v.vendor_id ILIKE %s)")
         args += [like(search)] * 4
     base = f"FROM payments p JOIN invoices i USING (invoice_id) JOIN vendors v USING (vendor_id) {LATEST} WHERE " + " AND ".join(where)
-    order = "a.risk_score DESC, p.requested_at DESC" if status == "WAITING" else "p.requested_at DESC"
+    order = "a.risk_score DESC, p.requested_at DESC" if status in ("WAITING", "MINE") else "p.requested_at DESC"
     return {"total": one(cur, "SELECT count(*) AS n " + base, *args)["n"], "page": page,
             "items": rows(cur, f"""SELECT p.payment_id, p.amount, p.requested_at, p.status, i.invoice_number, v.vendor_id, v.vendor_name, a.risk_score,
                                    a.decision, a.explanation->>'summary' AS summary {base} ORDER BY {order}, p.payment_id LIMIT %s OFFSET %s""",

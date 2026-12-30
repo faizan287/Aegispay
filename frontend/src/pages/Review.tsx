@@ -1,14 +1,14 @@
 import { ArrowRight, Building2, Clock, Landmark, ShieldAlert } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { Details, Row } from "../api";
+import type { Details, Row, User } from "../api";
 import { Badge, Loading, money, Named, Pager, Panel, Risk, ruleName, time, useLoad } from "../ui";
 
-const TABS = [["WAITING", "All"], ["BLOCKED", "Blocked"], ["HELD", "Held"]] as const;
+const TABS = [["MINE", "For you"], ["HELD", "Held"], ["BLOCKED", "Blocked"], ["WAITING", "All"]] as const;
 
 /** The to-do list: pick a stopped payment on the left, see why on the right. */
-export function ReviewPage() {
-  const [status, setStatus] = useState<string>("WAITING");
+export function ReviewPage({ user }: { user: User }) {
+  const [status, setStatus] = useState<string>("MINE");
   const [page, setPage] = useState(1);
   const [picked, pick] = useState("");
   const side = useRef<HTMLDivElement>(null);
@@ -17,11 +17,11 @@ export function ReviewPage() {
   const show = (s: string, p: number) => { setStatus(s); setPage(p); pick(""); };
   return (
     <>
-      <div className="title"><div><h1>Review</h1><p className="quiet">Payments AegisPay stopped until a person checks them. Select one to see why.</p></div></div>
+      <div className="title"><div><h1>Review</h1><p className="quiet">{user.role === "MANAGER" ? "You can settle held and blocked payments, except your own." : "You can settle held payments, except your own. Only the manager can release a blocked one."}</p></div></div>
       {!data ? <Loading error={error} /> : (
         <div className="two review">
           <Panel title="Stopped payments" side={<div className="tabs" role="group" aria-label="Status">{TABS.map(([id, name]) => <button key={id} aria-pressed={status === id} onClick={() => show(id, 1)}>{name}</button>)}</div>}>
-            {data.items.length === 0 ? <p className="quiet">Nothing is waiting. Every payment has been handled.</p> : (
+            {data.items.length === 0 ? <p className="quiet">Nothing is waiting here.</p> : (
               <div className="scroll"><table className="grid pick">
                 <thead><tr><th>Vendor</th><th>Risk</th><th>Status</th><th className="num">Amount</th></tr></thead>
                 <tbody>{data.items.map((r) => (
@@ -60,7 +60,7 @@ function Preview({ row }: { row: Row }) {
           <p className="chips">{d.factors!.map((f) => <span key={f.rule}>{ruleName(f.rule)}</span>)}</p>
         </>
       )}
-      <Link className="button" to={"/payments/" + row.payment_id}>Open this payment<ArrowRight aria-hidden /></Link>
+      <Link className="button" to={"/payments/" + row.payment_id}>{row.status === "HELD" || row.status === "BLOCKED" ? "Review this payment" : "Open this payment"}<ArrowRight aria-hidden /></Link>
     </Panel>
   );
 }

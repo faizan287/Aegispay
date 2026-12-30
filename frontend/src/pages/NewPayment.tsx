@@ -70,7 +70,7 @@ function PickVendor({ pick, note }: { pick: (id: string) => void; note?: string 
       {note && <p className="note">{note}. Choose the vendor yourself. If they are not in the list, the manager must register them on the <Link to="/vendors">Vendors page</Link> before anything is paid.</p>}
       <input type="search" autoFocus aria-label="Search vendors" placeholder="Vendor name or ID" value={search} onChange={(e) => setSearch(e.target.value)} />
       <ErrorNote>{error}</ErrorNote>
-      <ul className="choices">{found?.slice(0, 10).map((x) => <li key={x.vendor_id}><button className="plain" onClick={() => pick(x.vendor_id)}><Face name={x.vendor_name} /><span>{x.vendor_name}<small>{x.vendor_id}, {x.category}</small></span></button></li>)}</ul>
+      <ul className="choices">{found?.map((x) => <li key={x.vendor_id}><button className="plain" onClick={() => pick(x.vendor_id)}><Face name={x.vendor_name} /><span>{x.vendor_name}<small>{x.vendor_id}, {x.category}</small></span></button></li>)}</ul>
       {found?.length === 0 && <p className="quiet">No vendor matches.</p>}
     </Panel>
   );

@@ -4,7 +4,20 @@ import { Link, useSearchParams } from "react-router-dom";
 import type { Row } from "../api";
 import { Badge, date, Loading, money, Named, Pager, Panel, Risk, useLoad } from "../ui";
 
-const STATUS = [["", "All statuses"], ["HELD", "Held"], ["BLOCKED", "Blocked"], ["RELEASED", "Ready to pay"], ["PAID", "Paid"], ["REJECTED", "Rejected"]];
+const STATUS = [["", "All statuses"], ["WAITING", "Waiting for review"], ["HELD", "Held"], ["BLOCKED", "Blocked"], ["RELEASED", "Ready to pay"], ["PAID", "Paid"], ["REJECTED", "Rejected"]];
+
+export function PaymentTable({ rows, empty }: { rows: Row[]; empty: string }) {
+  if (!rows.length) return <p className="quiet">{empty}</p>;
+  return (
+    <div className="scroll"><table className="grid">
+      <thead><tr><th>Payment</th><th>Vendor</th><th className="num">Amount</th><th>Risk</th><th>Status</th><th>Main reason</th></tr></thead>
+      <tbody>{rows.map((r) => (
+        <tr key={r.payment_id}><td><Link to={"/payments/" + r.payment_id}>{r.payment_id}</Link><small className="at">{date(r.requested_at)}</small></td><td><Named name={r.vendor_name}>{r.vendor_name}<small>{r.invoice_number}</small></Named></td>
+          <td className="num strong">{money(r.amount)}</td><td><Risk score={r.risk_score} decision={r.decision} /></td><td><Badge of={r.status} /></td><td className="why">{r.summary?.replace(/^[^:]*: /, "") ?? ""}</td></tr>
+      ))}</tbody>
+    </table></div>
+  );
+}
 
 export function PaymentsPage() {
   const [q, setQ] = useSearchParams();
@@ -26,15 +39,7 @@ export function PaymentsPage() {
           <label className="find wide"><Search aria-hidden /><input type="search" aria-label="Search payments" placeholder="Payment, invoice or vendor" value={typed} onChange={(e) => setTyped(e.target.value)} /></label>
           <select aria-label="Status" value={status} onChange={(e) => go({ status: e.target.value, page: "1" })}>{STATUS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
         </div>
-        {!data || error ? <Loading error={error} /> : data.items.length === 0 ? <p className="quiet">No payments match. Try another status or a shorter search.</p> : (
-          <div className="scroll"><table className="grid">
-            <thead><tr><th>Payment</th><th>Vendor</th><th>Requested</th><th>Risk</th><th>Status</th><th className="num">Amount</th></tr></thead>
-            <tbody>{data.items.map((r) => (
-              <tr key={r.payment_id}><td><Link to={"/payments/" + r.payment_id}>{r.payment_id}</Link></td><td><Named name={r.vendor_name}>{r.vendor_name}<small>{r.invoice_number}</small></Named></td>
-                <td className="when">{date(r.requested_at)}</td><td><Risk score={r.risk_score} decision={r.decision} /></td><td><Badge of={r.status} /></td><td className="num strong">{money(r.amount)}</td></tr>
-            ))}</tbody>
-          </table></div>
-        )}
+        {!data || error ? <Loading error={error} /> : <PaymentTable rows={data.items} empty="No payments match. Try another status or a shorter search." />}
         {data && <Pager page={page} total={data.total} size={10} go={(p) => go({ page: String(p) })} />}
       </Panel>
     </>

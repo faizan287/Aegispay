@@ -45,7 +45,7 @@ function App() {
           <Route path="/" element={<DashboardPage user={user} />} />
           <Route path="/payments" element={<PaymentsPage />} />
           <Route path="/payments/:id/:tab?" element={<PaymentPage user={user} />} />
-          <Route path="/review" element={<ReviewPage />} />
+          <Route path="/review" element={<ReviewPage user={user} />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/vendors/new" element={<NewVendorPage user={user} />} />
           <Route path="/new" element={<NewPaymentPage />} />
@@ -82,7 +82,7 @@ function Frame({ user, logout, children }: { user: User; logout: () => void; chi
     window.addEventListener("keydown", key);
     return () => { window.removeEventListener("changed", reload); window.removeEventListener("keydown", key); };
   }, [reload]);
-  const waiting = d ? d.held + d.blocked : 0;
+  const waiting = d?.mine ?? 0;                             // only what this user can settle
   return (
     <div className={"app" + (open ? " open" : "")}>
       <aside className="side">
@@ -101,7 +101,7 @@ function Frame({ user, logout, children }: { user: User; logout: () => void; chi
           <form className="find" role="search" onSubmit={(e) => { e.preventDefault(); const q = find.current!.value.trim(); if (q) { navigate("/payments?" + new URLSearchParams({ status: "", search: q })); find.current!.value = ""; find.current!.blur(); } }}>
             <Search aria-hidden /><input ref={find} type="search" aria-label="Search all payments" placeholder="Search payments, invoices or vendors" /><kbd>Ctrl K</kbd>
           </form>
-          <Link className="icon" to="/review" aria-label={`${waiting} payments are waiting for a person`} title={`${count(waiting)} payments are waiting for a person`}><Bell aria-hidden />{waiting > 0 && <i />}</Link>
+          <Link className="icon" to="/review" aria-label={`${waiting} payments are waiting for you`} title={`${count(waiting)} payments are waiting for you`}><Bell aria-hidden />{waiting > 0 && <i />}</Link>
         </header>
         <main>{children}</main>
         <footer>College project. All companies and payments here are synthetic, and no real money moves.</footer>

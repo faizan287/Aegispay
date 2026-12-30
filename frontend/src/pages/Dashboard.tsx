@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { Dashboard, Decision, User } from "../api";
 import { count, date, Loading, money, Panel, Tile, useLoad } from "../ui";
+import { PaymentTable } from "./Payments";
 
 export function DashboardPage({ user }: { user: User }) {
   const { data: d, error } = useLoad<Dashboard>("/dashboard");
@@ -12,11 +13,14 @@ export function DashboardPage({ user }: { user: User }) {
     <>
       <div className="title"><div><p className="quiet">Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, {user.username}</p><h1>Dashboard</h1></div><Link className="button" to="/new"><Plus aria-hidden />New payment</Link></div>
       <dl className="tiles">
-        <Tile icon={<ShieldAlert />} tone="bad" name="To review" to="/review" value={count(d.held + d.blocked)}>{count(d.held)} held, {count(d.blocked)} blocked</Tile>
+        <Tile icon={<ShieldAlert />} tone="bad" name="For you to review" to="/review" value={count(d.mine)}>{user.role === "MANAGER" ? `${count(d.held)} held, ${count(d.blocked)} blocked in all` : `Held payments. ${count(d.blocked)} blocked ones wait for the manager`}</Tile>
         <Tile icon={<Wallet />} tone="warn" name="Money waiting" value={money(Math.round(d.money_waiting))}>Not released until reviewed</Tile>
         <Tile icon={<Clock />} name="Ready to pay" to="/payments?status=RELEASED" value={count(d.released)}>{money(Math.round(d.money_ready))}, allowed by AegisPay</Tile>
         <Tile icon={<CircleCheck />} tone="good" name="Paid" to="/payments?status=PAID" value={count(d.paid)}>{count(d.rejected)} rejected, {money(Math.round(d.money_rejected))} stopped for good</Tile>
       </dl>
+      <Panel title="Most urgent for you" side={<Link to="/review">See all {count(d.mine)}</Link>}>
+        <PaymentTable rows={d.urgent} empty="Nothing is waiting for you." />
+      </Panel>
       <div className="two wide-left level">
         <StoppedChart days={d.by_day} />
         <Decisions list={d.decisions} />

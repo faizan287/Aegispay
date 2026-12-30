@@ -198,13 +198,13 @@ def me(user: User):
 # ---------- payments ----------
 @app.get("/api/dashboard")
 def dashboard(cur: Cur, user: User):
-    return s.clean(s.dashboard(cur)) | {"model_version": state["version"]}
+    return s.clean(s.dashboard(cur, user)) | {"model_version": state["version"]}
 
 
 @app.get("/api/payments")
-def payments(cur: Cur, user: User, status: Literal["", "WAITING", "HELD", "BLOCKED", "RELEASED", "REJECTED", "PAID"] = "", search: Annotated[str, Query(max_length=64)] = "",
+def payments(cur: Cur, user: User, status: Literal["", "MINE", "WAITING", "HELD", "BLOCKED", "RELEASED", "REJECTED", "PAID"] = "", search: Annotated[str, Query(max_length=64)] = "",
              page: Annotated[int, Query(ge=1, le=10**6)] = 1, size: Annotated[int, Query(ge=1, le=100)] = 25):
-    return s.clean(s.listing(cur, status, search, page, size))
+    return s.clean(s.listing(cur, status, search, page, size, user))
 
 
 @app.post("/api/payments", status_code=201)
