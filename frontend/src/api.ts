@@ -8,9 +8,8 @@ export type Row = {
 };
 export type Dashboard = {
   assessed: number; released: number; paid: number; money_ready: number; held: number; blocked: number; rejected: number; money_waiting: number; money_rejected: number;
-  mine: number; imported: number; vendors: number; vendors_unverified: number; decisions: { decision: Decision; n: number }[]; by_day: { day: string; decision: Decision; n: number }[]; reasons: { rule: string; n: number }[]; urgent: Row[]; model_version: string | null;
+  imported: number; by_day: { day: string; decision: Decision; n: number }[]; reasons: { rule: string; n: number }[]; urgent: Row[]; model_version: string | null;
 };
-export type Reports = { weeks: { week: string; n: number; money: number }[]; scores: { band: number; n: number }[]; vendors: { vendor_id: string; vendor_name: string; n: number }[]; reasons: { rule: string; n: number }[] };
 export type Push = { fact: string; text: string; push: number };
 export type Contact = { contact_id: string; channel: "PHONE" | "EMAIL"; value: string; current: boolean; safe: boolean; reason: string };
 export type Check = { id: string; label: string; needs_contact: boolean; relevant: boolean };
@@ -52,7 +51,7 @@ export type Outcome = {
   fraud_stopped?: number; fraud_missed?: number; honest_delayed?: number; fraud_money_missed?: number;
 };
 export type Replay = { old: Outcome; new: Outcome; stricter: string[]; looser: string[]; outcomes_known: number };
-export type Vendor = { vendor_id: string; vendor_name: string; category: string; registered_at: string; kyc_verified: boolean; waiting: number };
+export type Vendor = { vendor_id: string; vendor_name: string; category: string };
 export type VendorDetails = Vendor & { registered_at: string; kyc_verified: boolean; contacts: { contact_id: string; channel: "PHONE" | "EMAIL"; value: string; added_at: string; verified_at: string | null }[]; bank_accounts: Account[]; purchase_orders: Order[] };
 export type Suggestion = { field: string; required: boolean; status: "confident" | "review" | "missing"; column: string | null; example: string | null };
 export type ImportResult = {
@@ -77,10 +76,7 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   }
   if (r.ok && r.headers.get("Content-Type")?.startsWith("image/")) return (await r.blob()) as T;
   const data = await r.json().catch(() => null);
-  if (r.ok) {
-    if (body !== undefined && path !== "/login") window.dispatchEvent(new Event("changed"));   // the counts in the sidebar may differ now
-    return data as T;
-  }
+  if (r.ok) return data as T;
   if (r.status === 401 && path !== "/login" && token.get()) {
     token.clear();
     window.dispatchEvent(new Event("logged-out"));

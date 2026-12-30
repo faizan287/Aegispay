@@ -14,7 +14,6 @@ export function PolicyPage({ user }: { user: User }) {
   const { data, error, set } = useLoad<{ policy_id: number; settings: Policy }>("/policy");
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [r, setR] = useState<Replay | null>(null);
-  const [group, setGroup] = useState(0);
   const [reason, setReason] = useState("");
   const [saved, setSaved] = useState("");
   const test = useAction(), save = useAction();
@@ -24,10 +23,9 @@ export function PolicyPage({ user }: { user: User }) {
   return (
     <>
       <div className="title"><div><h1>Policy</h1><p className="quiet">Try new settings on past payments first. Nothing changes until the manager saves them. Policy {data.policy_id} is in force.</p></div></div>
-      <div className="tabs" role="group" aria-label="Settings">{GROUPS.map(([name, items], i) => <button key={name} aria-pressed={group === i} onClick={() => setGroup(i)}>{name}{items.some(([k]) => k in changes) && " •"}</button>)}</div>
-      <Panel>
-        {[GROUPS[group]].map(([name, items]) => (
-          <fieldset key={name} aria-label={name}><div className="fields">
+      <Panel title="Settings">
+        {GROUPS.map(([name, items]) => (
+          <fieldset key={name}><legend>{name}</legend><div className="fields">
             {items.map(([k, label]) => <label key={k} className={k in changes ? "changed" : ""}>{label}
               <input type="number" min="0" step="any" value={typed[k] ?? String(data.settings[k])} onChange={(e) => { setR(null); setSaved(""); setTyped({ ...typed, [k]: e.target.value }); }} />
               {k in changes && <small>now {data.settings[k]}</small>}</label>)}
@@ -68,7 +66,7 @@ function Compare({ r }: { r: Replay }) {
   ];
   return (
     <>
-      <div className="scroll"><table className="grid">
+      <div className="scroll"><table className="replay">
         <thead><tr><th /><th className="num">Policy now</th><th className="num">New settings</th><th className="num">Change</th></tr></thead>
         <tbody>{lines.filter(([, k]) => r.old[k] !== undefined).map(([name, k, show, good]) => {
           const a = r.old[k]!, b = r.new[k]!, diff = b - a;

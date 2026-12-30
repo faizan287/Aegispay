@@ -198,13 +198,13 @@ def me(user: User):
 # ---------- payments ----------
 @app.get("/api/dashboard")
 def dashboard(cur: Cur, user: User):
-    return s.clean(s.dashboard(cur, user)) | {"model_version": state["version"]}
+    return s.clean(s.dashboard(cur)) | {"model_version": state["version"]}
 
 
 @app.get("/api/payments")
-def payments(cur: Cur, user: User, status: Literal["", "MINE", "WAITING", "HELD", "BLOCKED", "RELEASED", "REJECTED", "PAID"] = "", search: Annotated[str, Query(max_length=64)] = "",
-             page: Annotated[int, Query(ge=1, le=10**6)] = 1, size: Annotated[int, Query(ge=1, le=100)] = 25):
-    return s.clean(s.listing(cur, status, search, page, size, user))
+def payments(cur: Cur, user: User, status: Literal["", "WAITING", "HELD", "BLOCKED", "RELEASED", "REJECTED", "PAID"] = "", search: Annotated[str, Query(max_length=64)] = "",
+             page: Annotated[int, Query(ge=1, le=10**6)] = 1):
+    return s.clean(s.listing(cur, status, search, page))
 
 
 @app.post("/api/payments", status_code=201)
@@ -253,22 +253,10 @@ def bank(cur: Cur, user: User, page: Annotated[int, Query(ge=1, le=10**6)] = 1):
 
 
 # ---------- vendors ----------
-@app.get("/api/reports")
-def reports(cur: Cur, user: User):
-    return s.clean(s.reports(cur))
-
-
-@app.get("/api/directory")
-def directory(cur: Cur, user: User, search: Annotated[str, Query(max_length=64)] = "", identity: Literal["", "yes", "no"] = "", page: Annotated[int, Query(ge=1, le=10**6)] = 1):
-    return s.directory(cur, search, identity, page)
-
-
 @app.get("/api/vendors")
 def vendors(cur: Cur, user: User, search: Annotated[str, Query(max_length=64)] = ""):
     like = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-    return s.rows(cur, """SELECT vendor_id, vendor_name, category, registered_at, kyc_verified,
-                             (SELECT count(*) FROM payments p JOIN invoices i USING (invoice_id) WHERE i.vendor_id = v.vendor_id AND p.status IN ('HELD', 'BLOCKED')) AS waiting
-                           FROM vendors v WHERE vendor_id ILIKE %s OR vendor_name ILIKE %s ORDER BY vendor_name, vendor_id LIMIT 30""", like, like)
+    return s.rows(cur, "SELECT vendor_id, vendor_name, category FROM vendors WHERE vendor_id ILIKE %s OR vendor_name ILIKE %s ORDER BY vendor_name LIMIT 30", like, like)
 
 
 @app.get("/api/vendors/{vendor_id}")
@@ -307,9 +295,9 @@ def replay(cur: Cur, user: User, changes: Annotated[dict[str, float], Body(embed
 
 # ---------- audit ----------
 @app.get("/api/audit")
-def audit(cur: Cur, user: User, search: Annotated[str, Query(max_length=64)] = "", actor: Annotated[str, Query(max_length=64)] = "",
-          event: Annotated[str, Query(max_length=64)] = "", page: Annotated[int, Query(ge=1, le=10**6)] = 1):
-    return s.audit_entries(cur, search, actor, event, page)
+def audit(cur: Cur, user: User, page: Annotated[int, Query(ge=1, le=10**6)] = 1):
+    return {"total": s.one(cur, "SELECT count(*) AS n FROM audit_log")["n"], "page": page,
+            "items": s.rows(cur, "SELECT * FROM audit_log ORDER BY audit_id DESC LIMIT 50 OFFSET %s", (page - 1) * 50)}
 
 
 @app.get("/api/audit/verify")

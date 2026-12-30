@@ -1,55 +1,38 @@
-import { CircleCheck, Clock, Plus, ShieldAlert, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { Dashboard, Decision, User } from "../api";
-import { count, date, Loading, money, Panel, Tile, useLoad } from "../ui";
+import type { Dashboard } from "../api";
+import { count, date, Loading, money, Panel, ruleName, useLoad } from "../ui";
 import { PaymentTable } from "./Payments";
 
-export function DashboardPage({ user }: { user: User }) {
+export function DashboardPage() {
   const { data: d, error } = useLoad<Dashboard>("/dashboard");
   if (!d) return <Loading error={error} />;
-  const hour = new Date().getHours();
+  const most = Math.max(1, ...d.reasons.map((r) => r.n));
   return (
     <>
-      <div className="title"><div><p className="quiet">Good {hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}, {user.username}</p><h1>Dashboard</h1></div><Link className="button" to="/new"><Plus aria-hidden />New payment</Link></div>
+      <div className="title"><h1>Overview</h1><Link className="button" to="/new">New payment</Link></div>
       <dl className="tiles">
-        <Tile icon={<ShieldAlert />} tone="bad" name="For you to review" to="/review" value={count(d.mine)}>{user.role === "MANAGER" ? `${count(d.held)} held, ${count(d.blocked)} blocked in all` : `Held payments. ${count(d.blocked)} blocked ones wait for the manager`}</Tile>
-        <Tile icon={<Wallet />} tone="warn" name="Money waiting" value={money(Math.round(d.money_waiting))}>Not released until reviewed</Tile>
-        <Tile icon={<Clock />} name="Ready to pay" to="/payments?status=RELEASED" value={count(d.released)}>{money(Math.round(d.money_ready))}, allowed by AegisPay</Tile>
-        <Tile icon={<CircleCheck />} tone="good" name="Paid" to="/payments?status=PAID" value={count(d.paid)}>{count(d.rejected)} rejected, {money(Math.round(d.money_rejected))} stopped for good</Tile>
+        <div><dt><Link to="/payments?status=WAITING">Waiting for a person</Link></dt><dd>{count(d.held + d.blocked)}</dd><small>{count(d.held)} held, {count(d.blocked)} blocked</small></div>
+        <div><dt>Money waiting</dt><dd>{money(Math.round(d.money_waiting))}</dd><small>not released until reviewed</small></div>
+        <div><dt><Link to="/payments?status=RELEASED">Ready to pay</Link></dt><dd>{count(d.released)}</dd><small>{money(Math.round(d.money_ready))}, allowed by AegisPay</small></div>
+        <div><dt>Paid</dt><dd>{count(d.paid)}</dd><small>{count(d.rejected)} rejected, {money(Math.round(d.money_rejected))} stopped for good</small></div>
       </dl>
-      <Panel title="Most urgent for you" side={<Link to="/review">See all {count(d.mine)}</Link>}>
-        <PaymentTable rows={d.urgent} empty="Nothing is waiting for you." />
+      <Panel title="Most urgent" side={<Link to="/payments?status=WAITING">See all {count(d.held + d.blocked)}</Link>}>
+        <PaymentTable rows={d.urgent} empty="Nothing is waiting. Every payment has been handled." />
       </Panel>
-      <div className="two wide-left level">
+      <div className="two">
         <StoppedChart days={d.by_day} />
-        <Decisions list={d.decisions} />
+        <Panel title="Why payments are stopped">
+          <p className="quiet">Times each reason was serious enough to stop a payment. One payment can have several.</p>
+          <ul className="bars">
+            {d.reasons.map((r) => (
+              <li key={r.rule}><span>{ruleName(r.rule)}</span><div><b style={{ width: `${(r.n / most) * 100}%` }} /><em>{count(r.n)}</em></div></li>
+            ))}
+          </ul>
+        </Panel>
       </div>
+      <p className="quiet">{count(d.imported)} older payments were imported as history. {d.model_version ? `Machine learning models: version ${d.model_version}.` : "No trained models found, so only the rules are used."}</p>
     </>
-  );
-}
-
-/** What AegisPay itself decided, before any person reviewed it. */
-function Decisions({ list }: { list: Dashboard["decisions"] }) {
-  const n = (d: Decision) => list.find((x) => x.decision === d)?.n ?? 0;
-  const parts = [["Approved", n("APPROVE"), "good"], ["Held", n("HOLD"), "warn"], ["Blocked", n("BLOCK"), "bad"]] as const;
-  const all = parts.reduce((s, p) => s + p[1], 0), R = 70, round = 2 * Math.PI * R, GAP = 3;
-  let from = 0;
-  return (
-    <Panel title="AegisPay's decisions">
-      <p className="quiet">{count(all)} payments, before any person reviewed them.</p>
-      <div className="donut">
-        <svg viewBox="0 0 180 180" role="img" aria-label={parts.map(([name, v]) => `${name} ${v}`).join(", ")}>
-          {all > 0 && parts.map(([name, v, tone]) => {
-            const len = (v / all) * round, at = from;
-            from += len;
-            return v > 0 && <circle key={name} cx="90" cy="90" r={R} fill="none" stroke={`var(--${tone})`} strokeWidth="20" strokeDasharray={`${Math.max(len - GAP, 1)} ${round}`} strokeDashoffset={-at} transform="rotate(-90 90 90)"><title>{name}: {count(v)}</title></circle>;
-          })}
-          <text x="90" y="95">{all ? Math.round((n("APPROVE") / all) * 100) : 0}%</text><text x="90" y="115">approved</text>
-        </svg>
-        <dl className="trio">{parts.map(([name, v, tone]) => <div key={name}><dt><i className={"dot " + tone} />{name}</dt><dd>{count(v)}</dd></div>)}</dl>
-      </div>
-    </Panel>
   );
 }
 
@@ -62,7 +45,7 @@ function StoppedChart({ days }: { days: Dashboard["by_day"] }) {
   const top = Math.max(4, ...all.map((d) => d.HOLD + d.BLOCK));
   const step = top > 40 ? 20 : top > 20 ? 10 : top > 8 ? 5 : 2;
   const max = Math.ceil(top / step) * step;
-  const W = 560, H = 262, L = 26, slot = (W - L) / Math.max(all.length, 1), y = (n: number) => (n / max) * H;
+  const W = 560, H = 190, L = 26, slot = (W - L) / Math.max(all.length, 1), y = (n: number) => (n / max) * H;
   const seen = at === null ? null : all[at];
   return (
     <Panel title="Stopped payments per day" side={<button className="plain" onClick={() => setTable(!table)}>{table ? "Show chart" : "Show table"}</button>}>
@@ -83,7 +66,7 @@ function StoppedChart({ days }: { days: Dashboard["by_day"] }) {
                 <rect x={L + i * slot} y={0} width={slot} height={H + 4} fill="transparent" />
                 {d.HOLD > 0 && <path className="warn" d={column(x, base, w, y(d.HOLD), !d.BLOCK)} />}
                 {d.BLOCK > 0 && <path className="bad" d={column(x, base - y(d.HOLD) - gap, w, y(d.BLOCK) - gap, true)} />}
-                {i % 7 === 0 && <text x={i > all.length - 3 ? x + w : x} y={H + 21} textAnchor={i > all.length - 3 ? "end" : "start"}>{new Date(d.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</text>}
+                {i % 7 === 0 && <text x={x} y={H + 21}>{new Date(d.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</text>}
               </g>
             );
           })}
