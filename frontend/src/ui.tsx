@@ -95,9 +95,10 @@ export function TabLinks({ base, now, tabs, label }: { base: string; now: string
   return <nav ref={bar} className="subnav" aria-label={label}>{tabs.map(([id, name]) => <Link key={id} to={base + (id && "/" + id)} aria-current={id === now ? "page" : undefined}>{name}</Link>)}</nav>;
 }
 
-export const Steps = ({ now, names }: { now: number; names: string[] }) => (
-  <ol className="steps">{names.map((n, i) => <li key={n} className={i < now ? "done" : i === now ? "now" : ""} aria-current={i === now ? "step" : undefined}><i aria-hidden>{i < now ? "✓" : i + 1}</i>{n}</li>)}</ol>
-);
+export function Steps({ now, names }: { now: number; names: string[] }) {
+  useEffect(() => window.scrollTo(0, 0), [now]);           // each step starts at the top
+  return <ol className="steps">{names.map((n, i) => <li key={n} className={i < now ? "done" : i === now ? "now" : ""} aria-current={i === now ? "step" : undefined}><i aria-hidden>{i < now ? "✓" : i + 1}</i>{n}</li>)}</ol>;
+}
 
 /** Upright bars, each with its own number. */
 export function Columns({ data, tall }: { data: { label: string; value: number; show?: string }[]; tall?: number }) {
